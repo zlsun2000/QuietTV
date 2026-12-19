@@ -2,6 +2,8 @@
 
 **中文** · [English](#english) · [回到 README](README.md)
 
+遇到没有卡片、无法续播或缺少封面的问题？先用 [续播故障排查 Prompt](PLAYBACK-TROUBLESHOOTING-PROMPT.md)。
+
 ## 快速版：只填应用名
 
 复制下面这段给 AI 即可开始。**不确定时用[完整版](#完整版)**；应用名不足以确定渠道、版本或接口时，AI 应先列出缺口，不能编造可导入文件。
@@ -149,6 +151,8 @@ Watch Next 海报用 watchNext.artwork。支持广播封面的版本（1.1.0 测
 拿到实测结果后，可[提交设备验证](https://github.com/zlsun2000/QuietTV/issues/new?template=device_verification.yml)或贡献到[社区规则库](playback-rules/community/README.md)。分享本 Prompt 时可附 `#vibecoding` `#claudecode`；说明基于哪个 QuietTV 版本，以及哪些结果尚未验证。
 
 ## English
+
+For missing cards, failed resume or missing artwork, start with the [playback troubleshooting prompt](PLAYBACK-TROUBLESHOOTING-PROMPT.md#english).
 
 ### Quick version: fill in the app name
 

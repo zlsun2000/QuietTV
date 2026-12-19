@@ -119,6 +119,10 @@ Deliver the diff, APK, and validation limits. Work on this computer only;
 wait for explicit authorization before installing on a TV or publishing.
 ```
 
+### Troubleshoot playback
+
+Missing cards, the wrong destination or lost progress? Start with the [playback troubleshooting prompt](PLAYBACK-TROUBLESHOOTING-PROMPT.md#english). Just describe the app and symptom.
+
 ### Adapt another media app
 
 **Copy the [quick rule prompt](RULE-PROMPT.md#quick-version-fill-in-the-app-name)** and fill in just the app name. Generated rules are marked `unverified`. When unsure, use the [full version](RULE-PROMPT.md#full-version) with version information and interfaces you are authorized to inspect. Missing evidence should produce a list of unknowns, not an invented working integration.

@@ -82,6 +82,8 @@ Android calls the permission “notification access.” QuietTV uses media-sessi
 
 QuietTV stores at most **eight records**. Missing artwork, episode information, or progress cannot be reconstructed. **打开应用 / Open app** only launches the app. **恢复当前播放 / Resume current playback** needs the original session to remain controllable. The media app ultimately determines whether playback continues from the previous position.
 
+For missing cards, incorrect destinations or lost progress, try the [playback troubleshooting prompt](../PLAYBACK-TROUBLESHOOTING-PROMPT.md#english). It also works without an imported rule.
+
 ### Import an app rule
 
 Under Continue playing, open **Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). Select a file, review its version and notes, save it and enable it manually. Updated rules also stay disabled until reviewed. QuietTV can browse local storage when a system file picker is unavailable.

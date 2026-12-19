@@ -111,6 +111,10 @@ docs/CUSTOMIZATION.md 和 docs/WRITING.md，保留我已有的未提交修改。
 这次只在电脑上改造；安装到电视或发布前等我明确授权。
 ```
 
+### 排查续播故障
+
+已经试过播放，却没有卡片、只能打开首页或进度不对？先用 [续播故障排查 Prompt](PLAYBACK-TROUBLESHOOTING-PROMPT.md)，只需填写应用名和现象。
+
 ### 帮我给常用应用做续播适配
 
 **复制 [RULE-PROMPT.md 的快速版](RULE-PROMPT.md#快速版只填应用名)**，只填应用名即可开始，生成的规则标为 `unverified`。不确定时用[完整版](RULE-PROMPT.md#完整版)，补充版本和有权提供的接口资料。AI 会先整理证据；资料不足时列出缺口，不编造可用配置。
