@@ -10,6 +10,22 @@ public final class TvProgramFixture extends BroadcastReceiver {
         if(!(Build.FINGERPRINT.contains("generic")||Build.MODEL.contains("sdk")||Build.MODEL.contains("Emulator")||(Build.FINGERPRINT.startsWith("google/sdk_google_atv_x86/emulator_x86_arm:14/")&&"ranchu".equals(Build.HARDWARE))))return;
         Uri table=Uri.parse("content://android.media.tv/watch_next_program");
         try{
+            if("local.quiettv.checks.SEED_PREVIEW".equals(request.getAction())){
+                Uri channels=Uri.parse("content://android.media.tv/channel");
+                ContentValues v=new ContentValues();v.put("type","TYPE_PREVIEW");v.put("display_name","QuietTV sample");
+                v.put("app_link_intent_uri","https://example.invalid/");v.put("searchable",1);
+                Uri saved=c.getContentResolver().insert(channels,v);
+                long id=ContentUris.parseId(saved);
+                ContentValues program=new ContentValues();program.put("type",0);program.put("channel_id",id);
+                program.put("title","QuietTV preview");program.put("poster_art_uri","content://local.quiettv.checks.documents/landscape");
+                program.put("intent_uri","https://example.invalid/synthetic");program.put("searchable",1);
+                c.getContentResolver().insert(Uri.parse("content://android.media.tv/preview_program"),program);
+                android.media.tv.TvContract.requestChannelBrowsable(c,id);
+                setResultCode(-1);setResultData("seeded_preview_"+id);return;
+            }
+            if("local.quiettv.checks.CLEAR_PREVIEW".equals(request.getAction())){
+                c.getContentResolver().delete(Uri.parse("content://android.media.tv/channel"),null,null);return;
+            }
             c.getContentResolver().delete(table,null,null);
             if(!"local.quiettv.checks.SEED_TV_PROGRAMS".equals(request.getAction()))return;
             for(int i=0;i<3;i++){

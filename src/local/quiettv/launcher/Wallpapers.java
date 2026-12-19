@@ -77,8 +77,9 @@ final class Wallpapers {
     }};
     Wallpapers(Activity a,SharedPreferences p){owner=a;prefs=p;}
     String kind(){return prefs.getString("wallpaper_kind","builtin");}
+    FrameLayout backgroundLayer(){return layer;}
     View highResolutionBackdrop(){return kind().equals("video")?null:layer;}
-    boolean staticBackdrop(){return kind().equals("theme")||!prefs.getBoolean("wallpaper_motion",true);}
+    boolean staticBackdrop(){if(prefs.getInt("slide_mode",0)!=0)return false;return kind().equals("theme")||!prefs.getBoolean("wallpaper_motion",true);}
     long backdropRevision(){return backdropRevision;}
     void highResolutionImages(boolean enabled,int width,int height){
         if(!enabled){width=0;height=0;}
@@ -95,7 +96,7 @@ final class Wallpapers {
     static boolean video(File f){String n=f.getName().toLowerCase(java.util.Locale.ROOT);return n.matches(".*\\.(mp4|m4v|mkv|webm|mov)$");}
     static boolean picture(File f){String n=f.getName().toLowerCase(java.util.Locale.ROOT);return n.matches(".*\\.(jpg|jpeg|png|webp|bmp)$");}
     void attach(FrameLayout root,int theme){
-        String key=kind()+"|"+prefs.getString("wallpaper_path","")+"|"+theme;boolean moving=prefs.getBoolean("wallpaper_motion",true);
+        String key=kind()+"|"+prefs.getString("wallpaper_path","")+"|"+theme+"|"+prefs.getInt("shade",0)+"|"+prefs.getInt("slide_mode",0);boolean moving=prefs.getBoolean("wallpaper_motion",true);
         // Settings/history refreshes replace only the desktop controls. Keeping the attached
         // TextureView preserves its Surface, decoder and last frame during those refreshes.
         if(layer!=null&&layer.getParent()==root&&key.equals(attachedKey)){if(moving!=attachedMotion){attachedMotion=moving;animatePhoto();}return;}
@@ -124,11 +125,23 @@ final class Wallpapers {
         // desktop frame cannot expose the builtin landscape during an async load.
         try{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>PREVIEW_WIDTH||o.outHeight>PREVIEW_HEIGHT)return false;o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeFile(file.getPath(),o);if(b==null)return false;replaceImage(b,key);return true;}catch(Throwable ignored){return false;}
     }
+    private volatile boolean previewPending;
     private void captureVideoPreview(){
         if(texture==null||!texture.isAvailable()||videoFrames==0||!kind().equals("video"))return;
         try{float scale=Math.min(1f,Math.min((float)PREVIEW_WIDTH/Math.max(1,texture.getWidth()),(float)PREVIEW_HEIGHT/Math.max(1,texture.getHeight())));Bitmap b=texture.getBitmap(Math.max(1,Math.round(texture.getWidth()*scale)),Math.max(1,Math.round(texture.getHeight()*scale)));if(b==null)return;final String key=imageKey();replaceImage(b,key);
-            ByteArrayOutputStream out=new ByteArrayOutputStream();if(!b.compress(Bitmap.CompressFormat.JPEG,85,out))return;final byte[] bytes=out.toByteArray();if(bytes.length>1048576)return;final File file=previewFile(key);if(file==null)return;
-            worker.execute(()->{File temp=new File(file.getPath()+".tmp");try{File dir=file.getParentFile();if(!dir.isDirectory()&&!dir.mkdirs())return;try(OutputStream stream=new FileOutputStream(temp)){stream.write(bytes);}if(!temp.renameTo(file))return;File[] old=dir.listFiles();if(old!=null)for(File other:old)if(!other.equals(file)&&other.getName().matches("[a-f0-9]{64}\\.jpg"))other.delete();}catch(Exception ignored){}finally{temp.delete();}});
+            final File file=previewFile(key);if(file==null||previewPending)return;
+            final Bitmap copy=b.copy(Bitmap.Config.ARGB_8888,false);if(copy==null)return;
+            previewPending=true;
+            worker.execute(()->{
+                File temp=new File(file.getPath()+".tmp");
+                try{
+                    File dir=file.getParentFile();if(!dir.isDirectory()&&!dir.mkdirs())return;
+                    try(OutputStream stream=new FileOutputStream(temp)){if(!copy.compress(Bitmap.CompressFormat.JPEG,85,stream))return;}
+                    if(temp.length()>1048576||!temp.renameTo(file))return;
+                    File[] old=dir.listFiles();
+                    if(old!=null)for(File other:old)if(!other.equals(file)&&other.getName().matches("[a-f0-9]{64}\\.jpg"))other.delete();
+                }catch(Exception ignored){}finally{temp.delete();copy.recycle();previewPending=false;}
+            });
         }catch(Throwable ignored){}
     }
     private void loadImage(){
@@ -235,7 +248,7 @@ final class Wallpapers {
             if(source.getCanonicalPath().startsWith(lib))dest=source;
             else{if(!libraryHasRoom(source.length()))throw new IOException();dest=new File(library(),System.nanoTime()+"-"+source.getName());temp=new File(dest.getPath()+".tmp");owned=true;try(InputStream in=new FileInputStream(source);OutputStream out=new FileOutputStream(temp)){byte[] b=new byte[65536];long copied=0;int n;while((n=in.read(b))!=-1){copied+=n;if(copied>limit||Thread.currentThread().isInterrupted())throw new IOException();out.write(b,0,n);}}if(!temp.renameTo(dest))throw new IOException();}
             if(Thread.currentThread().isInterrupted()||(!isVideo&&!validImage(dest)))throw new IOException();if(owned&&!libraryContentWithinBounds(dest.length(),dest))throw new IOException();
-            if(!prefs.edit().putString("wallpaper_kind",isVideo?"video":"image").putString("wallpaper_path",dest.getCanonicalPath()).commit())throw new IOException();success=true;
+            if(!prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind",isVideo?"video":"image").putString("wallpaper_path",dest.getCanonicalPath()).commit())throw new IOException();success=true;
         }catch(Exception ignored){}
         finally{if(temp!=null)temp.delete();if(!success&&owned&&dest!=null)dest.delete();finishImport(token,callback,success,isVideo);}
         }});
@@ -250,7 +263,7 @@ final class Wallpapers {
             File dir=library();dest=new File(dir,"import-"+System.nanoTime()+"."+extension);temp=new File(dir,"."+dest.getName()+".tmp");long total=0;
             try(InputStream in=resolver.openInputStream(uri);OutputStream out=new FileOutputStream(temp)){if(in==null)throw new IOException();byte[] buffer=new byte[65536];int count;while((count=in.read(buffer))!=-1){total+=count;if(total>limit||Thread.currentThread().isInterrupted())throw new IOException();out.write(buffer,0,count);}if(total==0)throw new IOException();}
             if(Thread.currentThread().isInterrupted()||(!isVideo&&!validImage(temp))||!libraryContentWithinBounds(total))throw new IOException();if(!temp.renameTo(dest))throw new IOException();
-            if(!prefs.edit().putString("wallpaper_kind",isVideo?"video":"image").putString("wallpaper_path",dest.getCanonicalPath()).commit())throw new IOException();ok=true;
+            if(!prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind",isVideo?"video":"image").putString("wallpaper_path",dest.getCanonicalPath()).commit())throw new IOException();ok=true;
         }catch(Exception ignored){}finally{if(temp!=null)temp.delete();if(!ok&&dest!=null)dest.delete();finishImport(token,callback,ok,isVideo);}});
     }
     void status(){try{File dir=owner.getExternalFilesDir(null);if(dir==null)return;String playing="false",looping="false",nativeLooping="false";int position=0,duration=0;try{if(player!=null&&videoReady){playing=String.valueOf(player.isPlaying());looping=String.valueOf(active&&!disposed);nativeLooping=String.valueOf(player.isLooping());position=player.getCurrentPosition();duration=player.getDuration();}}catch(Exception ignored){}try(Writer out=new FileWriter(new File(dir,"wallpaper-status.txt"))){out.write("kind="+kind()+"\nactive="+active+"\nphoto_motion="+(motion!=null&&motion.isRunning())+"\nvideo_playing="+playing+"\nvideo_looping="+looping+"\nvideo_native_looping="+nativeLooping+"\nvideo_loop_mode=explicit-restart-with-tail-watchdog\nvideo_loops="+videoLoops+"\nvideo_completions="+videoCompletions+"\nvideo_error_what="+videoErrorWhat+"\nvideo_error_extra="+videoErrorExtra+"\nvideo_end_fallbacks="+videoEndFallbacks+"\nvideo_frames="+videoFrames+"\nvideo_position="+position+"\nvideo_duration="+duration+"\nvideo_decoder_frames="+decoderVideoFrames+"\nvideo_failure_reason="+videoFailureReason+"\nvideo_failures="+videoFailures+"\nvideo_recoveries="+videoRecoveries+"\nvideo_retry_attempts="+videoRetryAttempts+"\nvideo_retry_in_ms="+Math.max(0,videoRetryAt-android.os.SystemClock.uptimeMillis())+"\nvideo_retryable="+videoRetryable+"\nvideo_recovering="+videoRecoveryInFlight+"\nvideo_frame_age_ms="+Math.max(0,android.os.SystemClock.uptimeMillis()-lastVideoFrameAt)+"\nvideo_muted=true\nvideo_failed="+videoFailed+"\nvideo_preview="+(cached!=null&&cachedKey.equals(videoKey()))+"\nvideo_visible="+(texture!=null&&texture.getAlpha()>0&&texture.getVisibility()==View.VISIBLE)+"\nbitmap="+(cached==null?"none":cached.getWidth()+"x"+cached.getHeight())+"\n");}}catch(Exception ignored){}}

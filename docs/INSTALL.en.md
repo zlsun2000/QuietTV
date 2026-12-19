@@ -73,7 +73,7 @@ If no system file picker is available, try **U 盘 / 旧系统文件浏览** (US
 For recognition through the media app's current playback session:
 
 1. Open **控制中心 → 主页布局** (Control center → Home layout) and enable **显示继续播放** (Show Continue playing).
-2. In the control center, go to **设置 → 桌面设置 → 继续播放 → 记录来源与权限** (Settings → Launcher settings → Continue playing → Sources and permissions). Enable **自动识别媒体播放** (Automatically recognize media playback), then open **媒体访问权限** (Media access) and follow Android's notification-access prompt.
+2. In the control center, go to **设置 → 桌面设置 → 继续播放** (Settings → Launcher settings → Continue playing). Enable **自动识别媒体播放** (Automatically recognize media playback), then open **权限与运行状态** (Permissions and status) and follow Android's notification-access prompt.
 3. Play something normally in the original app, then return to QuietTV. Use the app list in settings to exclude apps you do not want recorded.
 
 Android calls the permission “notification access.” QuietTV uses media-session information such as title, artwork, and progress; **it does not read notification text**. Basic launcher functionality works without this permission. Some TVs omit the permission entry or require **Allow restricted settings** in app information first.
@@ -109,3 +109,11 @@ QuietTV retains OEM apps and does not write system partitions or change boot ads
 ADB is for users who explicitly choose computer-assisted installation or troubleshooting. Ordinary USB/file-manager installation does not require it. Use only the device you own or are authorized to manage.
 
 For commands, error-code interpretation, and recovery details, see [advanced installation (中文)](INSTALL-ADVANCED.md#使用-adb-的高级安装). Do not uninstall a data-bearing app merely to resolve a signature mismatch, or disable the stock launcher to make Home work.
+
+## 1.1.0 beta
+
+Open Launcher settings. Continue playing brings recording, permissions, app controls, rule import and cover management together. Reconnection still depends on the TV's notification service.
+
+Under Appearance, choose an album or select visible system recommendation channels on supported Android 8+ TVs. Browsing works with a directional pad. Focus a title to pause rotation, press OK to try the source, or long press to hide it. The original wallpaper remains the fallback. Broadcast artwork and channel web images require separate opt-ins. Image hosts can see the public IP and requested path.
+
+Under System, choose Backup and restore. Use the system document picker to select a USB drive. Backups are plain text and omit history unless requested. Save the original background separately. Restored new and updated rules are off. Test builds may be signed differently from official releases. Keep the installed app and its data if signatures differ.

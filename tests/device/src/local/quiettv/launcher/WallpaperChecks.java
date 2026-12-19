@@ -49,6 +49,14 @@ public final class WallpaperChecks extends Instrumentation {
         main(()->{home.edit().putString("wallpaper_kind","image").putString("wallpaper_path",photo.getPath()).putBoolean("wallpaper_motion",false).commit();activity.render();});check(await(()->imageReady()&&photo.getPath().equals(field(wallpaper,"cachedKey"))),"synthetic custom image is attached");
         for(int level:new int[]{20,40,80}){roundTrip(level,"custom image trim "+level);main(()->{check(home.getString("wallpaper_path","").equals(photo.getPath())&&home.getString("wallpaper_kind","").equals("image"),"custom selection survives trim "+level);Bitmap bitmap=(Bitmap)field(wallpaper,"cached");check(bitmap.getPixel(40,30)==0xff23ac75&&field(wallpaper,"motion")==null,"custom pixels and disabled motion survive trim "+level);});}
         main(()->{home.edit().putString("wallpaper_kind","theme").commit();activity.render();});roundTrip(20,"theme trim");main(()->check(field(wallpaper,"image")==null&&field(wallpaper,"cached")==null,"theme does not allocate an image on return"));
+        File slide=new File(wallpaper.library(),"local-slide-test.png");
+        Bitmap still=Bitmap.createBitmap(640,360,Bitmap.Config.ARGB_8888);still.eraseColor(0xff446688);
+        try(OutputStream out=new FileOutputStream(slide)){still.compress(Bitmap.CompressFormat.PNG,100,out);}still.recycle();
+        main(()->{home.edit().putInt("slide_mode",1).commit();activity.render();});
+        check(await(()->(Boolean)field(activity,"slidePlaying")),"local album presents a decoded frame");
+        main(()->{home.edit().putInt("slide_mode",0).commit();activity.render();});
+        check(await(()->!(Boolean)field(activity,"slidePlaying")&&wallpaper.kind().equals("theme")),"turning slides off restores the original background");
+        slide.delete();
         File video=SyntheticVideo.create(new File(c.getCacheDir(),"synthetic-return.mp4"));main(()->{home.edit().putString("wallpaper_kind","video").putString("wallpaper_path",video.getPath()).commit();activity.render();});check(await(()->wallpaper.videoCapability().isAvailable()),"synthetic video produces initial frames");
         final android.media.MediaPlayer[] stalled={null};final long[] oldFrames={0};
         main(()->{stalled[0]=(android.media.MediaPlayer)field(wallpaper,"player");oldFrames[0]=(Long)field(wallpaper,"videoFrames");stalled[0].pause();stalled[0].setLooping(true);set(wallpaper,"lastVideoFrameAt",SystemClock.uptimeMillis()-2000);((Runnable)field(wallpaper,"videoEndGuard")).run();});

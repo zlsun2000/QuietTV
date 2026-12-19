@@ -39,6 +39,16 @@ public class MainActivity extends Activity {
     private final Handler handler=new Handler();
     private final ExecutorService storageWorker=Executors.newSingleThreadExecutor();
     private FrameLayout root;
+    private SlideShow slides;
+    private TextView slideLink;
+    private boolean slidePlaying;
+    boolean isHomeVisible(){return foreground;}
+    File wallpaperLibrary(){return wallpapers.library();}
+    void slideVisible(boolean visible){
+        if(slidePlaying==visible)return;
+        slidePlaying=visible;
+        if(visible)wallpapers.pause();else if(foreground)wallpapers.resume();
+    }
     private HiResSurface highResolution;
     private HiResSurface dialogHighResolution;
     private boolean highResolutionConfigured;
@@ -129,7 +139,7 @@ public class MainActivity extends Activity {
         if(!prefs.contains("config_schema")){boolean existing=!prefs.getAll().isEmpty();prefs.edit().putInt("config_schema",1).putBoolean("setup_seen",existing).apply();}
         hidden=new HashSet<>(prefs.getStringSet("hidden",Collections.<String>emptySet()));
         favorites=new HashSet<>(prefs.getStringSet("favorites",Collections.<String>emptySet()));
-        theme=prefs.getInt("theme",0);inputSources=new InputSources(this);inputSources.observe(this::applyInputScan);wallpapers=new Wallpapers(this,prefs);loadGroups();
+        theme=prefs.getInt("theme",0);inputSources=new InputSources(this);inputSources.observe(this::applyInputScan);wallpapers=new Wallpapers(this,prefs);slides=new SlideShow(this);loadGroups();
         if(freshInstall&&!prefs.contains("wallpaper_motion")&&isLowRamDevice())prefs.edit().putBoolean("wallpaper_motion",false).apply();
         history=new HistoryStore(this);legacyHistoryOwned=LegacyHistoryListener.acquire(this);covers=new Covers(this);biliMetadata=new BiliMetadata(this);
         weather=new WeatherRepository(this,new WeatherRepository.Changed(){public void changed(){if(weatherButton!=null)weatherButton.invalidate();}});
@@ -144,7 +154,7 @@ public class MainActivity extends Activity {
             initHome();
         }
         confirmHomeKeyReturn(getIntent());GenericMediaHistory.ensureConnected(this);WatchNextHistory.refresh();
-        boolean needsRender=appsDirty||appsUiDirty||root==null;loadApps();wallpapers.resume();weather.start();if(needsRender)render();else refreshHistoryCards();scheduleControlWarmup();handler.removeCallbacks(tick);tick.run();
+        boolean needsRender=appsDirty||appsUiDirty||root==null;loadApps();wallpapers.resume();slides.resume();weather.start();if(needsRender)render();else refreshHistoryCards();scheduleControlWarmup();handler.removeCallbacks(tick);tick.run();
         if(!prefs.getBoolean("setup_seen",false))handler.post(()->{if(foreground&&sheet==null){prefs.edit().putBoolean("setup_seen",true).apply();showSetup();}});
     }
     private void showStartup(){
@@ -162,11 +172,11 @@ public class MainActivity extends Activity {
     @Override public void onResume(){super.onResume();foreground=true;if(highResolution!=null)highResolution.setVisibility(View.VISIBLE);startNetworkStatus();confirmHomeKeyReturn(getIntent());resumeHome();if(desktopPage!=null&&!displaySignature.equals(currentDisplaySignature()))refreshHomeLayout();if(settingsReturn!=null&&prefs!=null){Runnable page=settingsReturn;settingsReturn=null;page.run();}}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);confirmHomeKeyReturn(intent);}
     private void confirmHomeKeyReturn(Intent intent){if(intent!=null&&intent.getBooleanExtra("quiettv.home_key_request",false)&&prefs!=null){prefs.edit().putLong("home_key_last_return",System.currentTimeMillis()).remove("home_key_pending").apply();intent.removeExtra("quiettv.home_key_request");}}
-    private boolean isLowRamDevice(){try{android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);return manager!=null&&manager.isLowRamDevice();}catch(Exception ignored){return false;}}
-    @Override public void onPause(){foreground=false;if(highResolution!=null)highResolution.setVisibility(View.INVISIBLE);stopNetworkStatus();handler.removeCallbacks(waitForUnlock);handler.removeCallbacks(resizeHome);handler.removeCallbacks(tick);if(weather!=null)weather.stop();if(wallpapers!=null)wallpapers.pause();super.onPause();}
+    boolean isLowRamDevice(){try{android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);return manager!=null&&manager.isLowRamDevice();}catch(Exception ignored){return false;}}
+    @Override public void onPause(){foreground=false;slidePlaying=false;if(slides!=null)slides.pause();if(highResolution!=null)highResolution.setVisibility(View.INVISIBLE);stopNetworkStatus();handler.removeCallbacks(waitForUnlock);handler.removeCallbacks(resizeHome);handler.removeCallbacks(tick);if(weather!=null)weather.stop();if(wallpapers!=null)wallpapers.pause();super.onPause();}
     @Override public void onSaveInstanceState(Bundle out){out.putString("quiettv.focus",selected);super.onSaveInstanceState(out);}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(wallpapers!=null)wallpapers.trimMemory(level);if(highResolution!=null&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)highResolution.releaseCache();if(foreground&&level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL&&level<android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)disableHighResolution();if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)invalidateControlCenter();}
-    @Override public void onDestroy(){settingsReturn=null;if(sheet!=null){sheet.setOnCancelListener(null);sheet.dismiss();}if(displayManager!=null)displayManager.unregisterDisplayListener(displayListener);handler.removeCallbacks(waitForUnlock);handler.removeCallbacks(resizeHome);handler.removeCallbacks(tick);handler.removeCallbacks(reloadApps);if(unlockReceiverRegistered)unregisterReceiver(userUnlockReceiver);if(timeReceiverRegistered)unregisterReceiver(timeChanged);if(historyReceiverRegistered)unregisterReceiver(historyChanged);if(legacyHistoryOwned){LegacyHistoryListener.release();legacyHistoryOwned=false;}if(packageReceiverRegistered)unregisterReceiver(packagesChanged);storageWorker.shutdownNow();if(inputSources!=null)inputSources.dispose();if(weather!=null)weather.dispose();if(covers!=null)covers.dispose();if(biliMetadata!=null)biliMetadata.dispose();if(wallpapers!=null)wallpapers.dispose();super.onDestroy();}
+    @Override public void onDestroy(){if(slides!=null)slides.dispose();settingsReturn=null;if(sheet!=null){sheet.setOnCancelListener(null);sheet.dismiss();}if(displayManager!=null)displayManager.unregisterDisplayListener(displayListener);handler.removeCallbacks(waitForUnlock);handler.removeCallbacks(resizeHome);handler.removeCallbacks(tick);handler.removeCallbacks(reloadApps);if(unlockReceiverRegistered)unregisterReceiver(userUnlockReceiver);if(timeReceiverRegistered)unregisterReceiver(timeChanged);if(historyReceiverRegistered)unregisterReceiver(historyChanged);if(legacyHistoryOwned){LegacyHistoryListener.release();legacyHistoryOwned=false;}if(packageReceiverRegistered)unregisterReceiver(packagesChanged);storageWorker.shutdownNow();if(inputSources!=null)inputSources.dispose();if(weather!=null)weather.dispose();if(covers!=null)covers.dispose();if(biliMetadata!=null)biliMetadata.dispose();if(wallpapers!=null)wallpapers.dispose();super.onDestroy();}
     int dp(float n){return Math.round(n*uiScale);}
     int sp(float n){return Math.round(dp(n)*getResources().getConfiguration().fontScale);}
     TextView text(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,sp(size));t.setTextColor(color);t.setFontFeatureSettings("kern");t.setIncludeFontPadding(false);return t;}
@@ -263,7 +273,7 @@ public class MainActivity extends Activity {
         refreshRecordActions();
         boolean newRoot=desktopPage==null;
         if(newRoot)root=new HomeLayer(this);else root.removeView(desktopPage);
-        wallpapers.attach(root,theme);LinearLayout page=new LinearLayout(this);desktopPage=page;page.setOrientation(LinearLayout.VERTICAL);root.addView(page,new FrameLayout.LayoutParams(-1,-1));if(newRoot)setContentView(root);
+        slideVisible(false);wallpapers.attach(root,theme);LinearLayout page=new LinearLayout(this);desktopPage=page;page.setOrientation(LinearLayout.VERTICAL);root.addView(page,new FrameLayout.LayoutParams(-1,-1));if(newRoot)setContentView(root);
         final FrameLayout measuredRoot=root;
         if(newRoot)root.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){public void onLayoutChange(View v,int l,int t,int r,int b,int oldL,int oldT,int oldR,int oldB){if(root==measuredRoot&&foreground&&r>l&&b>t){handler.removeCallbacks(resizeHome);handler.post(resizeHome);}}});
         focusRows.clear();cardRows.clear();sectionHeadings.clear();gridColumns=ui.columns;
@@ -294,7 +304,14 @@ public class MainActivity extends Activity {
         LinearLayout hero=new LinearLayout(this);hero.setGravity(Gravity.BOTTOM);hero.setPadding(dp(48),0,dp(48),dp(8));
         LinearLayout timeBlock=new LinearLayout(this);timeBlock.setOrientation(LinearLayout.VERTICAL);clock=wallpaperText("",ui.clockSize,WHITE);clock.setTypeface(Typeface.create("sans-serif-light",0));timeBlock.addView(clock);
         dateLabel=wallpaperText("",14,0xffe0e9ee);LinearLayout.LayoutParams dateLp=new LinearLayout.LayoutParams(-2,-2);dateLp.topMargin=dp(4);timeBlock.addView(dateLabel,dateLp);hero.addView(timeBlock,new LinearLayout.LayoutParams(dp(200),-2));
-        hero.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        slideLink=wallpaperText("",17,WHITE);
+        slideLink.setFocusable(true);slideLink.setMaxLines(2);slideLink.setEllipsize(TextUtils.TruncateAt.END);
+        slideLink.setGravity(Gravity.CENTER_VERTICAL);slideLink.setPadding(dp(15),dp(7),dp(15),dp(7));
+        slideLink.setBackgroundColor(0x8805111d);
+        FrameLayout slot=new FrameLayout(this);slot.addView(slideLink,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
+        hero.addView(slot,new LinearLayout.LayoutParams(0,dp(78),1));
+        slides.attach(wallpapers.backgroundLayer(),slideLink);
+        if(prefs.getInt("slide_mode",0)==2)focusRows.add(new ArrayList<View>(Collections.singletonList(slideLink)));
         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setGravity(Gravity.END);selectionTitle=wallpaperText("",26,WHITE);selectionTitle.setSingleLine(true);boolean titleMotion=android.os.Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled();selectionTitle.setEllipsize(titleMotion?TextUtils.TruncateAt.MARQUEE:TextUtils.TruncateAt.END);selectionTitle.setMarqueeRepeatLimit(1);selectionTitle.setSelected(titleMotion);selectionTitle.setGravity(Gravity.END);selectionTitle.setTypeface(Typeface.create("sans-serif-medium",0));details.addView(selectionTitle);
         selectionSubtitle=wallpaperText("",12,0xffd7e4eb);selectionSubtitle.setSingleLine(true);selectionSubtitle.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams detailLp=new LinearLayout.LayoutParams(-2,-2);detailLp.topMargin=dp(7);details.addView(selectionSubtitle,detailLp);hero.addView(details,new LinearLayout.LayoutParams(dp(490),-2));Paint.FontMetrics clockMetrics=clock.getPaint().getFontMetrics(),dateMetrics=dateLabel.getPaint().getFontMetrics();int heroHeight=Math.max(dp(96),(int)Math.ceil(clockMetrics.bottom-clockMetrics.top+dateMetrics.bottom-dateMetrics.top+dp(12)));page.addView(hero,new LinearLayout.LayoutParams(-1,heroHeight));
         scroll=new CardScroll(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);scroll.setClipChildren(true);scroll.setClipToPadding(true);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(36),dp(12),dp(36),dp(25));content.setClipChildren(false);content.setClipToPadding(false);scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -405,26 +422,41 @@ public class MainActivity extends Activity {
 
     String settingState(String label,boolean enabled){return label+"  "+(enabled?"●":"○")+" "+getString(enabled?R.string.setting_on:R.string.setting_off);}
     void showContentSettings(){
-        settingsPanel("playback",getString(R.string.settings_playback),getString(R.string.playback_summary),new String[]{getString(R.string.settings_home_layout),getString(R.string.playback_sources),getString(R.string.settings_advanced)},i->{
-            if(i==0)showHomeLayout(this::showContentSettings);
-            else if(i==1)showMediaSources();else showPlaybackAdvanced();
+        settingsPanel("playback",getString(R.string.settings_playback),"最多显示 8 条记录。关闭后停止记录并隐藏这一行，已有记录会保留。\n媒体识别："+GenericMediaHistory.availability(this),new String[]{
+            settingState("显示并记录继续播放",history.enabled()),settingState(getString(R.string.playback_detect),history.genericEnabled()),
+            getString(R.string.media_apps_title),"权限与运行状态","适配规则与导入","联网封面与缓存",getString(R.string.playback_clear)
+        },i->{
+            if(i<2){
+                if(i==0)history.enabled(!history.enabled());else history.genericEnabled(!history.genericEnabled());
+                GenericMediaHistory.ensureConnected(this);render();showContentSettings();
+            }else if(i==2)showMediaApps(this::showContentSettings);
+            else if(i==3)showMediaPermission(this::showContentSettings);
+            else if(i==4)showPlaybackRules();
+            else if(i==5)artworkSettings();
+            else settingsPanel("clear-history",getString(R.string.playback_clear_confirm),"将清除静幕的播放记录和封面缓存，原应用中的记录不受影响。",new String[]{getString(R.string.cancel),getString(R.string.playback_clear)},n->{
+                if(n==1){history.clear();render();}showContentSettings();
+            },this::showContentSettings);
         },this::showSettings);
     }
-    void showMediaSources(){
-        settingsPanel("sources",getString(R.string.playback_sources),getString(R.string.media_permission_status,GenericMediaHistory.availability(this)),new String[]{settingState(getString(R.string.playback_detect),history.genericEnabled()),getString(R.string.media_permission_title),getString(R.string.media_apps_title)},i->{
-            if(i==0){history.genericEnabled(!history.genericEnabled());render();showMediaSources();}
-            else if(i==1)showMediaPermission();else showMediaApps();
-        },this::showContentSettings);
-    }
-    void showPlaybackAdvanced(){
-        settingsPanel("playback-advanced",getString(R.string.settings_advanced),getString(R.string.playback_advanced_hint),new String[]{getString(R.string.playback_rules),getString(R.string.playback_clear)},i->{
-            if(i==0)showPlaybackRules();else settingsPanel("clear-history",getString(R.string.playback_clear_confirm),getString(R.string.playback_clear_hint),new String[]{getString(R.string.cancel),getString(R.string.playback_clear)},n->{if(n==1){history.clear();render();}showPlaybackAdvanced();},this::showPlaybackAdvanced);
+    private void artworkSettings(){
+        long bytes=0;File[] files=new File(getCacheDir(),"media_artwork").listFiles();
+        if(files!=null)for(File f:files)bytes+=f.length();
+        settingsPanel("cover-options","联网封面与缓存","仅适用于你启用的广播规则。图片网站会看到公网 IP 和图片路径。系统继续观看海报仍由各自规则控制。\n本机续播封面占用 "+(bytes/1024)+" KB",new String[]{
+            settingState("允许广播规则下载封面",prefs.getBoolean("rule_images",false)),"清除续播封面缓存"
+        },i->{
+            if(i==0&&!prefs.getBoolean("rule_images",false)){
+                settingsPanel("art-consent","允许下载广播封面？","仅启用可信来源。应用签名可核对安装版本，无法证明每条广播的发送者。第三方图片网站将看到你的公网 IP 和图片路径。",new String[]{"取消","允许"},a->{
+                    if(a==1)prefs.edit().putBoolean("rule_images",true).apply();artworkSettings();
+                },this::artworkSettings);return;
+            }else if(i==0)prefs.edit().putBoolean("rule_images",false).apply();
+            else{MediaArtwork.prune(this,true);render();Toast.makeText(this,"已清除封面，原记录保留",Toast.LENGTH_SHORT).show();}
+            artworkSettings();
         },this::showContentSettings);
     }
     void showPlaybackRules(){
         PlaybackRules registry=PlaybackRules.get(this);ArrayList<PlaybackRule> rules=registry.list();String[] labels=new String[rules.size()+1];labels[0]="＋ 导入 JSON 规则";
         for(int i=0;i<rules.size();i++){PlaybackRule rule=rules.get(i);labels[i+1]=rule.name+" · v"+rule.revision+" · "+registry.status(rule);}
-        settingsPanel("rules",getString(R.string.playback_rules),getString(R.string.playback_rules_hint),labels,i->{if(i==0)pickPlaybackRule();else showPlaybackRule(rules.get(i-1));},this::showPlaybackAdvanced);
+        settingsPanel("rules",getString(R.string.playback_rules),getString(R.string.playback_rules_hint),labels,i->{if(i==0)pickPlaybackRule();else showPlaybackRule(rules.get(i-1));},this::showContentSettings);
     }
     void showPlaybackRule(PlaybackRule rule){
         PlaybackRules registry=PlaybackRules.get(this);ArrayList<String> labels=new ArrayList<>();labels.add(registry.enabled(rule)?"停用规则":"启用规则");labels.add("检查配置与最近记录");boolean rollback=registry.canRollback(rule);if(rollback)labels.add("回退上一个版本（停用）");boolean removable=!rule.builtin&&!rule.id.equals(PlaybackRule.BILI)&&!rule.id.equals(PlaybackRule.QIYI);if(removable)labels.add("删除规则（保留记录）");labels.add("返回规则列表");
@@ -451,17 +483,26 @@ public class MainActivity extends Activity {
     }
     private String ruleError(Exception error){return error instanceof PlaybackRule.Invalid?error.getMessage():"JSON 格式、字段类型或本地文件不正确";}
 
-    void showMediaPermission(){
-        settingsPanel("media-permission",getString(R.string.media_permission_title),getString(R.string.media_permission_body,GenericMediaHistory.availability(this)),new String[]{getString(R.string.media_permission_open),getString(R.string.back)},i->{
-            if(i==0){Intent intent=SystemEntrypoints.notificationAccessSettings(this);if(intent==null){Toast.makeText(this,R.string.media_permission_missing,Toast.LENGTH_LONG).show();showMediaPermission();}else{settingsReturn=this::showMediaPermission;launch(intent,getString(R.string.media_permission_title));}}
-            else showMediaSources();
-        },this::showMediaSources);
+
+    void showMediaPermission(Runnable back){
+        settingsPanel("media-permission",getString(R.string.media_permission_title),getString(R.string.media_permission_body,GenericMediaHistory.availability(this))+"\n通知访问："+(GenericMediaHistory.permission(this)?"已授权":"未授权")+"\n监听服务："+(GenericMediaHistory.serviceConnected()?"已连接":"未连接")+"\n系统继续观看："+(WatchNextHistory.availability(this).isEmpty()?"可查询":WatchNextHistory.availability(this))+"\n已授权仍无记录时，请尝试重连。若仍未连接，请到系统设置关闭再开启通知访问。",new String[]{getString(R.string.media_permission_open),"尝试重新连接",getString(R.string.back)},i->{
+            if(i==0){Intent intent=SystemEntrypoints.notificationAccessSettings(this);if(intent==null){Toast.makeText(this,R.string.media_permission_missing,Toast.LENGTH_LONG).show();showMediaPermission(back);}else{settingsReturn=()->showMediaPermission(back);launch(intent,getString(R.string.media_permission_title));}}
+            else if(i==1){
+                GenericMediaHistory.ensureConnected(this);WatchNextHistory.refresh();
+                Toast.makeText(this,!history.enabled()||!history.genericEnabled()?"请先开启播放记录和自动识别":!GenericMediaHistory.permission(this)?"请先授权通知访问":GenericMediaHistory.serviceConnected()?"服务已经连接":"正在检查连接，请稍后刷新",Toast.LENGTH_SHORT).show();
+                showMediaPermission(back);
+                Dialog active=sheet;handler.postDelayed(()->{if(foreground&&sheet==active&&active.isShowing())showMediaPermission(back);},1800);
+            }else back.run();
+        },back);
     }
-    void showMediaApps(){
+
+    void showMediaApps(Runnable back){
         final ArrayList<App> eligible=new ArrayList<>();for(App app:apps)if(app.port==null&&GenericMediaHistory.eligible(this,app.pkg))eligible.add(app);
-        String[] labels=new String[eligible.size()];for(int i=0;i<labels.length;i++){App app=eligible.get(i);labels[i]=settingState(app.name,history.appEnabled(app.pkg));}
+        String[] labels=new String[eligible.size()];for(int i=0;i<labels.length;i++){App app=eligible.get(i);String hint="";
+            for(PlaybackRecord r:history.visible())if(app.pkg.equals(r.source)){hint=" · "+recordAction(r);break;}
+            labels[i]=settingState(app.name,history.appEnabled(app.pkg))+hint;}
         String body=getString(eligible.isEmpty()?R.string.media_apps_empty:R.string.media_apps_simple_hint);if(!history.enabled())body=getString(R.string.media_history_disabled)+"\n\n"+body;else if(!history.genericEnabled())body=getString(R.string.media_generic_disabled)+"\n\n"+body;
-        settingsPanel("media-apps",getString(R.string.media_apps_title),body,labels,i->{App app=eligible.get(i);history.appEnabled(app.pkg,!history.appEnabled(app.pkg));render();showMediaApps();},this::showMediaSources);
+        settingsPanel("media-apps",getString(R.string.media_apps_title),body,labels,i->{App app=eligible.get(i);history.appEnabled(app.pkg,!history.appEnabled(app.pkg));render();showMediaApps(back);},back);
     }
     boolean hasInputs(){for(App a:apps)if(a.port!=null)return true;return false;}
     void focusInputs(){for(ArrayList<View> row:focusRows)for(View v:row)if(v instanceof Tile&&((Tile)v).group.id.equals("inputs")){v.requestFocus();return;}Intent fallback=SystemEntrypoints.inputSettings(this);if(fallback!=null)launch(fallback,"系统输入源设置");else Toast.makeText(this,"请使用遥控器输入源键或电视设置",Toast.LENGTH_LONG).show();}
@@ -673,7 +714,7 @@ public class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int code=e.getKeyCode();boolean arrow=code==19||code==20||code==21||code==22;if(arrow&&e.getAction()==KeyEvent.ACTION_DOWN){View focused=getCurrentFocus();if(!moving.isEmpty()&&focused instanceof Tile){moveApp((Tile)focused,code);return true;}
-            for(int r=0;r<focusRows.size();r++){ArrayList<View> row=focusRows.get(r);int i=row.indexOf(focused);if(i<0)continue;int nr=r,ni=i;if(code==21)ni--;else if(code==22)ni++;else if(code==19)nr--;else nr++;if(nr>=0&&nr<focusRows.size()){ArrayList<View> next=focusRows.get(nr);if(nr!=r)ni=Math.min(ni,next.size()-1);if(ni>=0&&ni<next.size()){
+            for(int r=0;r<focusRows.size();r++){ArrayList<View> row=focusRows.get(r);int i=row.indexOf(focused);if(i<0)continue;int nr=r,ni=i;if(code==21)ni--;else if(code==22)ni++;else if(code==19)nr--;else nr++;if(nr!=r&&nr==1&&focusRows.size()>1&&focusRows.get(1).contains(slideLink)&&slideLink.getVisibility()!=View.VISIBLE)nr+=code==19?-1:1;if(nr>=0&&nr<focusRows.size()){ArrayList<View> next=focusRows.get(nr);if(nr!=r)ni=Math.min(ni,next.size()-1);if(ni>=0&&ni<next.size()){
                 // Reuse the focus animation within the row's existing visibility inset.
                 View target=next.get(ni);boolean transition=nr!=r&&target.getParent() instanceof CardRow&&!isLowRamDevice()&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled());
                 if(transition)target.setTranslationY(code==19?-dp(3):dp(3));
@@ -1021,19 +1062,85 @@ public class MainActivity extends Activity {
         showControlCenter(ControlCenter.Section.HOME, back);
     }
     void showAppSettings(){settingsPanel("apps",getString(R.string.settings_apps),getString(R.string.settings_apps_hint),new String[]{getString(R.string.settings_organize),getString(R.string.settings_categories)},i->{if(i==0){manage=true;selected="";render();}else showGroups();},this::showSettings);}
+    void backupMenu(){
+        settingsPanel("backup","备份与恢复","选好文件后，可在系统文件选择器里选择 U 盘。配置包含布局、分类、收藏、天气城市和自定义规则。历史记录和背景原文件需单独选择。",new String[]{
+            "导出配置（不含历史）","恢复配置或规则","仅导出自定义规则","导出配置和播放历史","另存当前背景文件","重置主页布局"
+        },i->{
+            if(i==5){
+                settingsPanel("reset-layout","重置主页布局","恢复默认分类和排序，保留收藏、背景和播放记录。",new String[]{"取消","重置"},a->{
+                    if(a==0){backupMenu();return;}
+                    SharedPreferences.Editor editor=prefs.edit();
+                    for(String k:prefs.getAll().keySet())if(k.equals("groups")||k.startsWith("members_")||k.startsWith("order_")||k.startsWith("home_show_")||k.equals("home_split_rows"))editor.remove(k);
+                    editor.apply();recreate();
+                },this::backupMenu);return;
+            }
+            if(i==3){
+                settingsPanel("backup-history","包含播放历史？","文件为明文，可能包含节目名称、播放进度和城市。请保存在自己的设备上。",new String[]{"取消","继续导出"},a->{if(a==0)backupMenu();else backupPicker(923);},this::backupMenu);
+            }else backupPicker(920+i);
+        },this::showSystemSettings);
+    }
+    private File activeBackground(){
+        File f=new File(prefs.getString("wallpaper_path",""));
+        return (wallpapers.kind().equals("image")||wallpapers.kind().equals("video"))&&wallpapers.inLibrary(f)&&f.isFile()?f:null;
+    }
+    private void backupPicker(int code){
+        boolean open=code==921;
+        Intent intent=new Intent(open?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(open?"*/*":"application/json");
+        if(code==924){
+            File f=activeBackground();
+            if(f==null){Toast.makeText(this,"请先选择已导入的图片或视频",Toast.LENGTH_LONG).show();backupMenu();return;}
+            intent.setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,f.getName());
+        }else if(!open)intent.putExtra(Intent.EXTRA_TITLE,code==922?"QuietTV-rules.json":code==923?"QuietTV-with-history.json":"QuietTV-settings.json");
+        try{startActivityForResult(intent,code);}catch(Exception e){Toast.makeText(this,"系统缺少文件选择器，请安装支持打开和保存文档的文件管理器",Toast.LENGTH_LONG).show();backupMenu();}
+    }
+    private void finishBackup(int code,int result,Intent data){
+        if(result!=RESULT_OK||data==null||data.getData()==null){backupMenu();return;}
+        Uri uri=data.getData();File background=activeBackground();
+        storageWorker.execute(()->{
+            try{
+                if(code==921){
+                    JSONObject saved=PortableBackup.read(this,uri);
+                    String summary=(saved.has("layout")?"替换主页布局、分类、收藏和天气偏好。":"只合并规则。")+
+                        "\n包含 "+saved.getJSONObject("rules").length()+" 份规则，跳过同版或旧版，新规则保持停用。"+
+                        (saved.has("history")?"\n将替换本机播放历史。":"\n保留本机播放历史。")+
+                        "\n保留当前背景和权限。背景原文件可从外观设置单独导入。";
+                    handler.post(()->{
+                        if(isDestroyed()||isFinishing())return;
+                        settingsPanel("backup-confirm","恢复前确认",summary,new String[]{"取消","确认恢复"},i->{
+                            if(i==0){backupMenu();return;}
+                            try{PortableBackup.restore(this,saved);recreate();}catch(Exception e){backupResult(false);}
+                        },this::backupMenu);
+                    });return;
+                }
+                if(code==924){
+                    if(background==null||!"content".equals(uri.getScheme()))throw new java.io.IOException();
+                    try(java.io.InputStream in=new java.io.FileInputStream(background);java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        byte[] buf=new byte[65536];int count;while((count=in.read(buf))!=-1){if(Thread.currentThread().isInterrupted())throw new java.io.IOException();out.write(buf,0,count);}
+                    }
+                }else PortableBackup.write(this,uri,code);
+                handler.post(()->backupResult(true));
+            }catch(Exception e){handler.post(()->backupResult(false));}
+        });
+    }
+    private void backupResult(boolean ok){
+        if(isDestroyed()||isFinishing())return;
+        Toast.makeText(this,ok?"文件已保存":"操作失败，请检查文件格式、可用空间和读写权限",Toast.LENGTH_LONG).show();backupMenu();
+    }
     void showSystemSettings(){
-        settingsPanel("system",getString(R.string.settings_system),getString(R.string.settings_system_hint),new String[]{getString(R.string.toolbar_tv_settings),getString(R.string.settings_default_home),getString(R.string.settings_home_key),getString(R.string.settings_other_home),getString(R.string.settings_help),getString(R.string.settings_compatibility)},i->{
-            if(i==0){settingsReturn=this::showSystemSettings;openSettings();}else if(i==1){settingsReturn=this::showSystemSettings;chooseDefaultHome();}else if(i==2)showHomeKeyFix();else if(i==3)openOriginal();else if(i==4)showSetup();else showCompatibility();
+        settingsPanel("system",getString(R.string.settings_system),getString(R.string.settings_system_hint),new String[]{getString(R.string.toolbar_tv_settings),getString(R.string.settings_default_home),getString(R.string.settings_home_key),getString(R.string.settings_other_home),getString(R.string.settings_help),getString(R.string.settings_compatibility),"备份与恢复"},i->{
+            if(i==0){settingsReturn=this::showSystemSettings;openSettings();}else if(i==1){settingsReturn=this::showSystemSettings;chooseDefaultHome();}else if(i==2)showHomeKeyFix();else if(i==3)openOriginal();else if(i==4)showSetup();else if(i==5)showCompatibility();else backupMenu();
         },this::showSettings);
     }
     void showAppearance(){
-        settingsPanel("appearance",getString(R.string.settings_appearance),getString(R.string.appearance_hint),new String[]{getString(R.string.appearance_builtin),getString(R.string.appearance_custom),settingState(getString(R.string.appearance_motion),prefs.getBoolean("wallpaper_motion",true)),getString(R.string.appearance_colors),settingState(getString(R.string.appearance_banners),prefs.getBoolean("banners",true))},i->{
+        settingsPanel("appearance",getString(R.string.settings_appearance),getString(R.string.appearance_hint),new String[]{getString(R.string.appearance_builtin),getString(R.string.appearance_custom),settingState(getString(R.string.appearance_motion),prefs.getBoolean("wallpaper_motion",true)),getString(R.string.appearance_colors),settingState(getString(R.string.appearance_banners),prefs.getBoolean("banners",true)),"背景轮播与亮度"},i->{
+            if(i==5){slides.menu();return;}
             if(i==1){chooseWallpaper();return;}if(i==3){chooseTheme();return;}
-            if(i==0)prefs.edit().putString("wallpaper_kind","builtin").apply();else if(i==2)prefs.edit().putBoolean("wallpaper_motion",!prefs.getBoolean("wallpaper_motion",true)).apply();else prefs.edit().putBoolean("banners",!prefs.getBoolean("banners",true)).apply();render();showAppearance();
+            if(i==0)prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind","builtin").apply();else if(i==2)prefs.edit().putBoolean("wallpaper_motion",!prefs.getBoolean("wallpaper_motion",true)).apply();else prefs.edit().putBoolean("banners",!prefs.getBoolean("banners",true)).apply();render();showAppearance();
         },appearanceFromControl?this::resumeControlCenter:this::showSettings);
     }
-    void chooseTheme(){settingsPanel("theme",getString(R.string.appearance_colors),getString(R.string.appearance_colors_hint),new String[]{getString(R.string.theme_ocean),getString(R.string.theme_dusk),getString(R.string.theme_graphite),getString(R.string.theme_forest)},i->{theme=i;prefs.edit().putInt("theme",theme).putString("wallpaper_kind","theme").apply();render();chooseTheme();},this::showAppearance);}
-    void chooseWallpaper(){settingsPanel("wallpaper",getString(R.string.appearance_custom),getString(R.string.wallpaper_import_hint),new String[]{getString(R.string.wallpaper_picker),getString(R.string.wallpaper_legacy),getString(R.string.wallpaper_saved,wallpapers.librarySummary()),getString(R.string.appearance_builtin)},i->{if(i==0){pickDocument();return;}if(i==1){if(checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},902);else browseRoots();}else if(i==2)browseFolder(wallpapers.library(),wallpapers.library());else{prefs.edit().putString("wallpaper_kind","builtin").apply();render();chooseWallpaper();}},this::showAppearance);}
+    void chooseTheme(){settingsPanel("theme",getString(R.string.appearance_colors),getString(R.string.appearance_colors_hint),new String[]{getString(R.string.theme_ocean),getString(R.string.theme_dusk),getString(R.string.theme_graphite),getString(R.string.theme_forest)},i->{theme=i;prefs.edit().putInt("theme",theme).putInt("slide_mode",0).putString("wallpaper_kind","theme").apply();render();chooseTheme();},this::showAppearance);}
+    void chooseWallpaper(){settingsPanel("wallpaper",getString(R.string.appearance_custom),getString(R.string.wallpaper_import_hint),new String[]{getString(R.string.wallpaper_picker),getString(R.string.wallpaper_legacy),getString(R.string.wallpaper_saved,wallpapers.librarySummary()),getString(R.string.appearance_builtin)},i->{if(i==0){pickDocument();return;}if(i==1){if(checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},902);else browseRoots();}else if(i==2)browseFolder(wallpapers.library(),wallpapers.library());else{prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind","builtin").apply();render();chooseWallpaper();}},this::showAppearance);}
     void showWeatherSettings(){
         settingsPanel("weather-settings",getString(R.string.weather_title),getString(R.string.weather_settings_hint),new String[]{settingState(getString(R.string.weather_show),weather.enabled()),getString(R.string.weather_city_forecast),getString(R.string.temperature_unit)+" · "+weather.unitLabel(),getString(R.string.weather_terms)},i->{
             if(i==0){if(!weather.consented()){weatherConsent();return;}weather.enable(!weather.enabled());render();showWeatherSettings();}
@@ -1042,8 +1149,8 @@ public class MainActivity extends Activity {
         },this::showSettings);
     }
     void pickDocument(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivityForResult(i,903);}catch(Exception first){try{Intent fallback=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(fallback,903);}catch(Exception second){Toast.makeText(this,"系统没有文件选择器，可使用 U 盘 / 旧系统文件浏览",Toast.LENGTH_LONG).show();chooseWallpaper();}}}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if((request==903||request==904)&&(result!=RESULT_OK||data==null||data.getData()==null)){if(settingsOpen){if(request==903)chooseWallpaper();else showPlaybackRules();}return;}if(request==904&&result==RESULT_OK&&data!=null&&data.getData()!=null){importPlaybackRule(data.getData());return;}if(request==903&&result==RESULT_OK&&data!=null&&data.getData()!=null){ProgressDialog progress=new ProgressDialog(this);progress.setTitle("正在导入背景");progress.setMessage("正在复制选定文件…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->wallpapers.cancelImport());progress.show();wallpapers.importDocument(data.getData(),(ok,video)->{if(progress.isShowing())progress.dismiss();if(!isFinishing())Toast.makeText(this,ok?"已应用背景":"导入失败；请检查格式、容量、存储空间或文件提供器",Toast.LENGTH_LONG).show();if(!isFinishing()){if(ok)render();if(settingsOpen)chooseWallpaper();}});}}
-    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==906){browsePlaybackRuleRoots();return;}if(request==905){WatchNextHistory.refresh();render();Toast.makeText(this,results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"已授权，等待系统继续观看记录":"未授权，仍可打开原应用",Toast.LENGTH_LONG).show();if(settingsOpen)showPlaybackRules();}if(request==902){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)browseRoots();else{Toast.makeText(this,"未授权，仍可使用内置风景和已保存背景",Toast.LENGTH_LONG).show();if(settingsOpen)chooseWallpaper();}}}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==930){slides.tree(result==RESULT_OK&&data!=null?data.getData():null);return;}if(request>=920&&request<=924){finishBackup(request,result,data);return;}if((request==903||request==904)&&(result!=RESULT_OK||data==null||data.getData()==null)){if(settingsOpen){if(request==903)chooseWallpaper();else showPlaybackRules();}return;}if(request==904&&result==RESULT_OK&&data!=null&&data.getData()!=null){importPlaybackRule(data.getData());return;}if(request==903&&result==RESULT_OK&&data!=null&&data.getData()!=null){ProgressDialog progress=new ProgressDialog(this);progress.setTitle("正在导入背景");progress.setMessage("正在复制选定文件…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->wallpapers.cancelImport());progress.show();wallpapers.importDocument(data.getData(),(ok,video)->{if(progress.isShowing())progress.dismiss();if(!isFinishing())Toast.makeText(this,ok?"已应用背景":"导入失败；请检查格式、容量、存储空间或文件提供器",Toast.LENGTH_LONG).show();if(!isFinishing()){if(ok)render();if(settingsOpen)chooseWallpaper();}});}}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==931){slides.channels(false);return;}if(request==906){browsePlaybackRuleRoots();return;}if(request==905){WatchNextHistory.refresh();render();Toast.makeText(this,results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"已授权，等待系统继续观看记录":"未授权，仍可打开原应用",Toast.LENGTH_LONG).show();if(settingsOpen)showPlaybackRules();}if(request==902){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)browseRoots();else{Toast.makeText(this,"未授权，仍可使用内置风景和已保存背景",Toast.LENGTH_LONG).show();if(settingsOpen)chooseWallpaper();}}}
     void browseRoots(){
         final ArrayList<File> roots=new ArrayList<>();final ArrayList<String> names=new ArrayList<>();File local=Environment.getExternalStorageDirectory();if(local!=null){roots.add(local);names.add("电视本地文件");}File[] storage=new File("/storage").listFiles();if(storage!=null)for(File f:storage){String n=f.getName();if(f.isDirectory()&&f.canRead()&&!n.equals("emulated")&&!n.equals("self")){roots.add(f);names.add("U 盘 / 存储 · "+n);}}roots.add(wallpapers.library());names.add("已保存背景");settingsPanel("storage","选择存储位置","只读取你选定的图片或视频",names.toArray(new String[0]),i->browseFolder(roots.get(i),roots.get(i)),this::chooseWallpaper);
     }

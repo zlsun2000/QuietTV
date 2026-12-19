@@ -454,6 +454,33 @@
           }
         }
       }
+    },
+    "artwork": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "key",
+        "httpsHosts"
+      ],
+      "properties": {
+        "source": {
+          "const": "field"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "httpsHosts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[a-z0-9.-]+$"
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -735,6 +762,25 @@
                 "intent"
               ]
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "artwork"
+        ]
+      },
+      "then": {
+        "properties": {
+          "adapter": {
+            "const": "broadcast"
+          },
+          "target": {
+            "required": [
+              "certSha256"
+            ]
           }
         }
       }

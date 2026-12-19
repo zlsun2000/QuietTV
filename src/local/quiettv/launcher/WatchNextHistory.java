@@ -128,9 +128,13 @@ final class WatchNextHistory {
         for(Candidate candidate:records)try{PlaybackRecord record=candidate.record;PlaybackRule rule=candidate.rule;if(!eligible(c,rule))continue;
             PlaybackRecord previous=null;for(PlaybackRecord old:store.list())if(old.key().equals(record.key())){previous=old;break;}
             if(previous!=null&&previous.updated>record.updated)continue;
+            boolean same=previous!=null&&previous.updated==record.updated&&previous.position==record.position&&previous.positionKnown==record.positionKnown&&previous.duration==record.duration&&previous.title.equals(record.title)&&previous.episode.equals(record.episode)&&previous.routeId.equals(record.routeId);
+            if(!same){
+                record.startedAt=PlaybackRules.started(c,record);
+                if(!store.put(record))continue;
+                changed=true;
+            }
             if(current!=null&&candidate.artwork!=null&&!candidate.artwork.isEmpty())current.artwork.captureWatchNext(record,rule,candidate.artwork);
-            if(previous!=null&&previous.updated==record.updated&&previous.position==record.position&&previous.positionKnown==record.positionKnown&&previous.duration==record.duration&&previous.title.equals(record.title)&&previous.episode.equals(record.episode)&&previous.routeId.equals(record.routeId))continue;
-            record.startedAt=PlaybackRules.started(c,record);changed|=store.put(record);
         }catch(Exception ignored){}
         if(changed)GenericMediaHistory.changed(c);
     }

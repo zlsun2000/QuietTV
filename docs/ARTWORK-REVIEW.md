@@ -19,3 +19,11 @@ Android 的[公开 Watch Next 契约](https://developer.android.com/training/tv/
 所有者明确要求用已有的 `diagnostic-frame.png` 替换 README 图片，并要求先审阅稿件再发布。仅将该画面复制为 `docs/images/quiettv-home.png`，不新增海报下载或扩大规则来源。[截图记录](SCREENSHOTS.md)列出生成方法、版本、文件摘要、可见观看信息及隐私检查；[第三方说明](../THIRD_PARTY_NOTICES.md)明确标志、海报与标题不纳入 MIT。
 
 这是一张用于说明桌面行为的完整界面图片，不作为独立海报资源分发，不进入 APK。所有者对截图的选择不是 Netflix 或其他权利人的再许可，本记录也不作法律无风险结论；维护者已于 2026-10-20 审阅并授权发布，具体权利争议按 SECURITY.md 核查处理。其他截图、规则或媒体不能自动继承此单图范围。
+
+## 1.1.0 Beta 1 增量审查
+
+广播适配仅接收原事件直接提供的无查询 HTTPS 图片字段。静幕不附送内置联网广播配置。启用需要应用签名条件、精确域名、规则开关及单独的联网许可。应用签名不能证明广播来源，不接入由 ID 生成的图片模板、目录抓取或私有服务。
+
+推荐频道使用 [Android PreviewPrograms](https://developer.android.com/reference/android/media/tv/TvContract.PreviewPrograms) 中应用明确发布的海报。用户选择频道和来源应用，记录选择时绑定包名、签名和频道编号。仅使用可见频道和节目，检查 content 提供者归属；网络路径只接受原条目中的直接 HTTPS 图片，无查询、无凭据。轮播用的图只在内存中解码，不加入备份、APK 或示例。只重建限定原包的 HTTPS 查看入口，不转交原始授权标记、组件或附加参数。
+
+两条路径共用 WatchNextArtwork 的地址和响应检查、2 MiB 限制及超时。图片网站可见 IP 和图片路径。公开接口不构成素材或服务授权。未针对任何商业平台批准模板、接口抓取、图片打包或再分发；新增特定来源前应逐项核实使用条件。实机和真实服务仍需另行验证。

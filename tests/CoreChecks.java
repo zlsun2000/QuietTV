@@ -64,6 +64,11 @@ public final class CoreChecks {
         check(InputSources.compare(one,two)<0&&InputSources.aliases(grouped).equals(aliases),"status presentation leaves sorting and stable aliases unchanged");
     }
     public static void main(String[] args){
+        check(SlidePolicy.landscape(1280,720)&&!SlidePolicy.landscape(720,1280)&&!SlidePolicy.landscape(300,180),"hero rejects small and portrait posters");
+        check(SlidePolicy.interval(15)==30&&SlidePolicy.interval(120)==15,"slideshow cycle");
+        check(PortableBackup.expected("members_group-123").equals("set"),"group membership transfers");
+        check(PortableBackup.expected("wallpaper_path").isEmpty()&&PortableBackup.expected("home_key_fix").isEmpty()
+            &&PortableBackup.expected("slide_web").isEmpty()&&PortableBackup.expected("rule_images").isEmpty(),"backup excludes paths and authorizations");
         check(RecoveryPolicy.videoDelay(0)==1000 && RecoveryPolicy.videoDelay(1)==3000,"decoder first retries");
         check(RecoveryPolicy.videoDelay(2)==10000 && RecoveryPolicy.videoDelay(100)==60000,"decoder backoff capped");
         check(RecoveryPolicy.canRetry(0,1) && !RecoveryPolicy.canRetry(1,30000) && RecoveryPolicy.canRetry(1,30001),"listener and cover reconnect limit");

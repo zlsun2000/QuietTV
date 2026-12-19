@@ -40,3 +40,20 @@
 其他品牌和新系统仍需要更多反馈。想反馈问题，提供电视型号、静幕版本、发生的问题和操作步骤即可；不知道系统版本或分辨率可以留空。
 
 维护者可查阅 [完整检查记录](COMPATIBILITY-DETAILS.md)，其中按日期保留测试版本、方法、结果和限制。
+
+## 1.1.0 Beta 1 本地验证
+
+这版只在独立的 Android TV 30 模拟器运行。已检查全新安装、设置返回与焦点、文件导入、配置恢复、规则校验、系统继续观看、封面清理、视频恢复和本地图片轮播。原厂桌面优先，未验证取得默认桌面的效果。未验证真实视频平台、实体 U 盘、旧系统、长时间运行及厂商对通知监听的限制。
+
+推荐频道测试只在新建的 Android TV 模拟器上运行。先用 tests/device/run.ps1 运行 fresh，确认测试 APK 和主应用均已安装。以下序列号仅作为示例，执行前核实是可丢弃的模拟器。测试会改变模拟器的静幕配置。
+
+~~~sh
+adb -s emulator-5586 shell pm grant local.quiettv.launcher android.permission.READ_TV_LISTINGS
+adb -s emulator-5586 shell am broadcast -a local.quiettv.checks.SEED_PREVIEW -n local.quiettv.checks/.TvProgramFixture
+adb -s emulator-5586 shell am force-stop local.quiettv.launcher
+adb -s emulator-5586 shell am instrument -w local.quiettv.checks/local.quiettv.launcher.PreviewChecks
+adb -s emulator-5586 shell am broadcast -a local.quiettv.checks.CLEAR_PREVIEW -n local.quiettv.checks/.TvProgramFixture
+adb -s emulator-5586 shell pm revoke local.quiettv.launcher android.permission.READ_TV_LISTINGS
+~~~
+
+模拟器已验证可见频道读取、节目选择、合成横图显示与焦点、长按隐藏和无效跳转拦截。测试未下载商业平台图片。其他固件可能要求先在系统界面允许展示测试频道。

@@ -20,7 +20,7 @@ final class PlaybackRule {
     PlaybackRule(String raw,boolean bundled)throws Exception {
         require(raw!=null&&raw.getBytes("UTF-8").length<=MAX_BYTES,"规则文件超过 64 KB");
         boundedJson(raw,16);json=new JSONObject(raw);builtin=bundled;
-        keys(json,"schema,id,name,revision,author,license,description,verification,target,adapter,event,watchNext,fields,identity,routes");
+        keys(json,"schema,id,name,revision,author,license,description,verification,target,adapter,event,watchNext,artwork,fields,identity,routes");
         require(integer(json,"schema",-1)==1,"不支持的规则规范版本");
         id=string(json,"id",80);require(id.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"),"规则 ID 格式不正确");
         name=string(json,"name",120);long version=integer(json,"revision",0);require(version>0&&version<=Integer.MAX_VALUE,"revision 必须为正整数");revision=(int)version;
@@ -32,7 +32,7 @@ final class PlaybackRule {
         long min=integer(target,"minVersionCode",0),max=integer(target,"maxVersionCode",Long.MAX_VALUE);require(min>=0&&max>=min,"应用版本范围不正确");
         require(integer(target,"minSdk",23)>=23&&integer(target,"maxSdk",1000)>=integer(target,"minSdk",23)&&integer(target,"maxSdk",1000)<=1000,"系统版本范围不正确");
         if(target.has("certSha256")){JSONArray certs=target.getJSONArray("certSha256");require(certs.length()>0&&certs.length()<=4,"签名数量不正确");for(int i=0;i<certs.length();i++)require(certs.getString(i).matches("[a-f0-9]{64}"),"签名应为小写 SHA-256");}
-        adapter=string(json,"adapter",32);require(Arrays.asList("broadcast","media_session","watch_next").contains(adapter),"未知接入适配器");
+        adapter=string(json,"adapter",32);if(json.has("artwork"))RuleArtwork.validate(this);require(Arrays.asList("broadcast","media_session","watch_next").contains(adapter),"未知接入适配器");
         if(adapter.equals("watch_next")){WatchNextHistory.validate(json.getJSONObject("watchNext"));if(json.getJSONObject("watchNext").has("artwork")&&json.getJSONObject("watchNext").getJSONObject("artwork").getJSONArray("httpsHosts").length()>0)require(target.has("certSha256"),"联网封面必须限定目标应用签名");}else require(!json.has("watchNext"),"此适配器不支持 Watch Next 声明");
         String add="",del="";
         if(adapter.equals("broadcast")){

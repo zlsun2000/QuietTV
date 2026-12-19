@@ -76,7 +76,18 @@ final class PlaybackRules {
     }
     String describe(PlaybackRule rule){
         JSONObject verification=rule.json.optJSONObject("verification");String range=rule.target.optLong("minVersionCode",0)+"–"+(rule.target.has("maxVersionCode")?String.valueOf(rule.target.optLong("maxVersionCode")):"未设上限");
-        return (rule.adapter.equals("watch_next")&&rule.json.optJSONObject("watchNext").has("artwork")?"此规则启用系统海报：可从规则限定的 HTTPS 主机下载图片并缓存；对方可见 IP 与图片路径。\n\n":"")+rule.json.optString("description")+"\n\n目标："+rule.pkg+"\n应用 versionCode："+range+"\n接入："+(rule.adapter.equals("broadcast")?"历史广播":rule.adapter.equals("watch_next")?"系统 Watch Next":"媒体会话")+"\n作者："+rule.json.optString("author")+" · "+rule.json.optString("license")+"\n验证："+verification.optString("status")+"\n"+verification.optString("notes")+"\n\n"+(rule.target.has("certSha256")?"已限定目标应用签名。":"未限定应用签名；包名声明不代表广播发送者已经认证。")+"\n停用或更新规则会保留已有记录；接口失效时可打开原应用。";
+        String target=targetStatus(rule);
+        StringBuilder actions=new StringBuilder();
+        for(int i=0;i<rule.routes.length();i++){
+            JSONObject route=rule.routes.optJSONObject(i);if(route==null)continue;
+            String cap=route.optString("capability");
+            String text=cap.equals("position")?"尝试从进度播放":cap.equals("content")?"打开内容":"由原应用决定";
+            if(actions.indexOf(text)<0){if(actions.length()>0)actions.append("、");actions.append(text);}
+        }
+        JSONObject art=rule.json.optJSONObject("artwork");
+        return (target.isEmpty()?"应用版本与规则要求相符":target)+"\n可尝试的操作："+(actions.length()==0?"由原应用决定":actions.toString())+
+            (art==null?"":"\n联网封面需另行开启。图片网站可见公网 IP 和图片路径。\n域名："+art.optJSONArray("httpsHosts"))+"\n\n"+
+            (rule.adapter.equals("watch_next")&&rule.json.optJSONObject("watchNext").has("artwork")?"此规则启用系统海报：可从规则限定的 HTTPS 主机下载图片并缓存；对方可见 IP 与图片路径。\n\n":"")+rule.json.optString("description")+"\n\n目标："+rule.pkg+"\n应用 versionCode："+range+"\n接入："+(rule.adapter.equals("broadcast")?"历史广播":rule.adapter.equals("watch_next")?"系统 Watch Next":"媒体会话")+"\n作者："+rule.json.optString("author")+" · "+rule.json.optString("license")+"\n验证："+verification.optString("status")+"\n"+verification.optString("notes")+"\n\n"+(rule.target.has("certSha256")?"已限定目标应用签名。":"未限定应用签名；包名声明不代表广播发送者已经认证。")+"\n停用或更新规则会保留已有记录；接口失效时可打开原应用。";
     }
     String preview(PlaybackRule rule){
         if(rule.adapter.equals("watch_next"))return "配置语法已通过校验。\n"+status(rule)+"\n点击时重新读取系统记录并校验入口；进度由原应用决定。\n本次预检没有启动应用。";
@@ -105,7 +116,7 @@ final class PlaybackRules {
                     PlaybackRecord record=record(c,rule,values);PlaybackRule.require(record.valid(),"记录字段不完整或不匹配");
                     if(record.command.equals("media/qiyi"))for(PlaybackRecord old:store.list())if(old.command.equals("media/session")&&!record.episode.isEmpty()&&MediaRecordPolicy.sameItem(record,old)){MediaRecordPolicy.retainIdentity(record,old);break;}
                     if(record.generic())record.startedAt=started(c,record);
-                    if(store.put(record)){registry.note(rule,"已接收有效记录");GenericMediaHistory.changed(c);}else registry.note(rule,"记录被开关或删除标记过滤");
+                    if(store.put(record)){RuleArtwork.receive(c,rule,record,event);registry.note(rule,"已接收有效记录");GenericMediaHistory.changed(c);}else registry.note(rule,"记录被开关或删除标记过滤");
                 }catch(Exception ignored){registry.note(rule,"字段缺失、类型不匹配或内容标识无效");}
             }
         }catch(Exception ignored){}

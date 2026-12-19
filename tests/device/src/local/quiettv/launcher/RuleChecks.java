@@ -33,6 +33,18 @@ public final class RuleChecks extends Instrumentation {
         check(registry.list().size()==2&&registry.find(PlaybackRule.BILI)!=null&&registry.find(PlaybackRule.QIYI)!=null,"both existing channel contracts load from bundled JSON");
         for(String file:new String[]{"example-broadcast.json","example-session.json"})try(InputStream input=getContext().getAssets().open(file)){PlaybackRule example=registry.parse(PlaybackRules.read(input));check(example.pkg.equals("org.example.player"),"contributor template "+file+" passes the real import validator");}
         JSONObject json=rule();PlaybackRule parsed=registry.parse(json.toString());check(parsed.revision==1&&registry.targetStatus(parsed).isEmpty(),"local config matches the installed synthetic package and app version");
+        JSONObject network=copy(json).put("artwork",new JSONObject().put("source","field").put("key","publicImage").put("httpsHosts",new JSONArray().put("images.example.org")));
+        network.getJSONObject("target").remove("certSha256");
+        rejects(()->registry.parse(network.toString()),"broadcast images require an app signature");
+        network.getJSONObject("target").put("certSha256",new JSONArray().put(MediaRecordPolicy.digest("fixture")));
+        check(registry.parse(network.toString()).json.has("artwork"),"signed source may declare a public artwork field");
+        network.getJSONObject("artwork").put("key","accountToken");
+        rejects(()->registry.parse(network.toString()),"sensitive fields cannot be artwork");
+        JSONObject portable=PortableBackup.snapshot(c,PortableBackup.SAVE);
+        check(!portable.has("history")&&!portable.getJSONObject("layout").has("rule_images"),"portable portable defaults to no history or permissions");
+        PortableBackup.checkLayout(portable.getJSONObject("layout"));
+        rejects(()->PortableBackup.checkLayout(new JSONObject().put("home_key_fix",PortableBackup.item("boolean",true))),"portable may not enable system shortcuts");
+        rejects(()->PortableBackup.checkLayout(new JSONObject().put("theme",PortableBackup.item("int",99))),"invalid theme is rejected");
         JSONObject bad=copy(json).put("script","arbitrary code");rejects(()->registry.parse(bad.toString()),"unknown executable rule fields are rejected");
         JSONObject fractional=copy(json).put("revision",1.5);rejects(()->registry.parse(fractional.toString()),"fractional rule revisions cannot be silently truncated");
         StringBuilder deep=new StringBuilder();for(int i=0;i<30;i++)deep.append('[');for(int i=0;i<30;i++)deep.append(']');rejects(()->registry.parse(deep.toString()),"deeply nested imports are rejected before JSON parsing");
@@ -62,7 +74,13 @@ public final class RuleChecks extends Instrumentation {
         JSONObject competing=copy(json).put("id","example.competing");registry.install(registry.parse(competing.toString()));registry.enabled(registry.find(ID),true);rejects(()->registry.enabled(registry.find("example.competing"),true),"overlapping enabled rules require a single explicit choice");registry.remove(registry.find("example.competing"));
         JSONObject backup=new JSONObject().put("custom",new JSONObject().put("type","string").put("value",new JSONObject().put(ID,registry.find(ID).json.toString()).toString())).put("enabled_"+ID,new JSONObject().put("type","boolean").put("value",true));check(PlaybackRules.validBackup(backup),"maintenance backups validate bounded rule configuration");backup.put("unexpected",new JSONObject().put("type","string").put("value","unused"));check(!PlaybackRules.validBackup(backup),"maintenance restore rejects unknown rule preference data");
         for(int i=0;i<10;i++)PlaybackRules.receive(c,event("bounded-"+i));check(history.list().size()==8,"configured sources retain the eight-item history limit");
-        PlaybackRecord removed=latest(c);history.remove(removed.key());long now=System.currentTimeMillis();c.getSharedPreferences("playback_history",0).edit().putLong("removed_"+removed.key(),now-60000).putString("vendor_sessions",new JSONArray().put(new JSONObject().put("key",removed.key()).put("position",83000).put("started",now-120000).put("seen",now)).toString()).commit();PlaybackRules.receive(c,event(removed.ruleData.get("id")));boolean resurrected=false;for(PlaybackRecord r:history.list())resurrected|=r.key().equals(removed.key());check(!resurrected,"ongoing broadcast sessions cannot recreate a removed record after the short deletion guard");
+        PlaybackRecord removed=latest(c);
+        File cached=MediaArtwork.file(c,"localart:"+MediaRecordPolicy.digest(removed.key()));
+        cached.getParentFile().mkdirs();check(cached.createNewFile()||cached.isFile(),"synthetic cached cover created");
+        long generation=MediaArtwork.generation();
+        history.remove(removed.key());
+        check(!cached.exists()&&MediaArtwork.generation()>generation,"deletion removes artwork and invalidates outstanding writes");
+        long now=System.currentTimeMillis();c.getSharedPreferences("playback_history",0).edit().putLong("removed_"+removed.key(),now-60000).putString("vendor_sessions",new JSONArray().put(new JSONObject().put("key",removed.key()).put("position",83000).put("started",now-120000).put("seen",now)).toString()).commit();PlaybackRules.receive(c,event(removed.ruleData.get("id")));boolean resurrected=false;for(PlaybackRecord r:history.list())resurrected|=r.key().equals(removed.key());check(!resurrected,"ongoing broadcast sessions cannot recreate a removed record after the short deletion guard");
         registry.remove(registry.find(ID));check(registry.find(ID)==null&&!history.list().isEmpty(),"removing a custom rule preserves its existing history");
         builtinChecks(c,registry);
         contributedChecks(c,registry);
@@ -70,6 +88,18 @@ public final class RuleChecks extends Instrumentation {
         PlaybackRecord media=new PlaybackRecord();media.source=PKG;media.sourceLabel="Fixture";media.command="media/session";media.videoId=MediaRecordPolicy.digest("session");media.title="Synthetic session";media.position=123000;PlaybackRules.decorateSession(c,media,new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_MEDIA_ID,"session-item").build());check(media.ruleId.equals("example.session")&&media.ruleData.get("id").equals("session-item")&&media.valid(),"standard media metadata can supply an optional persistent route rule");
         maintenanceChecks(c,registry);
         inspectionChecks(c);
+        android.net.Uri dest=android.net.Uri.parse("content://local.quiettv.checks.documents/backup");
+        SharedPreferences layout=c.getSharedPreferences("home",0);
+        layout.edit().putInt("shade",30).commit();
+        PortableBackup.write(c,dest,PortableBackup.SAVE);
+        JSONObject restored=PortableBackup.read(c,dest);
+        layout.edit().putInt("shade",0).commit();
+        int retained=history.list().size();
+        PortableBackup.restore(c,restored);
+        check(layout.getInt("shade",0)==30&&retained==history.list().size(),"document restore round trip preserves records by default");
+        layout.edit().remove("shade").commit();
+        PortableBackup.write(c,dest,PortableBackup.RULES);
+        check(!PortableBackup.read(c,dest).has("layout"),"rules-only document does not replace the layout");
         result.putString("passed",count+" rule checks");finish(Activity.RESULT_OK,result);
     }catch(Throwable error){result.putString("failed",error.toString());finish(Activity.RESULT_CANCELED,result);}finally{if(owned)LegacyHistoryListener.release();}}
     private void builtinChecks(Context c,PlaybackRules registry)throws Exception {
