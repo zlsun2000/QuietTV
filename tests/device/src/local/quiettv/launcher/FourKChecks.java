@@ -85,19 +85,19 @@ public final class FourKChecks extends Instrumentation {
         ActivityManager manager=(ActivityManager)c.getSystemService(Context.ACTIVITY_SERVICE);
         if(expectLowRam){java.lang.reflect.Method low=MainActivity.class.getDeclaredMethod("isLowRamDevice");low.setAccessible(true);check((Boolean)low.invoke(activity),"launcher reports the low-memory path");}
         boolean supported=Build.VERSION.SDK_INT>=26&&!expectLowRam&&!manager.isLowRamDevice()&&mode.getPhysicalWidth()>=3840&&mode.getPhysicalHeight()>=2160;
-        main(()->activity.showHomeLayout(null));toggle();
-        if(!supported){main(()->check(!home.getBoolean("home_4k",false)&&get(activity,"highResolution")==null,"unsupported or low-memory device keeps the standard path"));result.putString("passed",count+" 4K checks (unsupported path)");finish(Activity.RESULT_OK,result);return;}
-        waitFor(()->{if(!home.getBoolean("home_4k",false))throw new IllegalStateException("4K not enabled");surface("highResolution");});
+        main(()->activity.showSystemSettings());
+        if(!supported){main(()->check(((Dialog)get(activity,"sheet")).getWindow().getDecorView().findViewWithTag("control-action:4k")==null&&!home.getBoolean("home_4k",false)&&get(activity,"highResolution")==null,"unsupported or low-memory device keeps the standard path"));result.putString("passed",count+" 4K checks (unsupported path)");finish(Activity.RESULT_OK,result);return;}
+        toggle();waitFor(()->{if(!home.getBoolean("home_4k",false))throw new IllegalStateException("4K not enabled");surface("highResolution");});
         SurfaceView desktop=surface("highResolution");Rect size=desktop.getHolder().getSurfaceFrame();
         check(size.width()==mode.getPhysicalWidth()&&size.height()==mode.getPhysicalHeight(),"desktop surface uses physical output dimensions");
         waitFor(()->{main(()->{Object wallpaper=get(activity,"wallpapers");Bitmap cached=(Bitmap)get(wallpaper,"cached");if(cached==null||cached.getWidth()!=3840||cached.getHeight()!=2160)throw new IllegalStateException("4K image not decoded");Object layer=get(activity,"highResolution");if(((Long)get(layer,"cachedRevision")).longValue()!=((Long)get(wallpaper,"backdropRevision")).longValue())throw new IllegalStateException("background not rendered");});});
         copy(desktop,true);
         waitFor(()->{main(()->{Object control=get(activity,"controlCenter");Object layer=get(control,"highResolution");if(layer==null||!(Boolean)get(layer,"presenting"))throw new IllegalStateException("Control center surface not ready");});});
         main(()->{Object control=get(activity,"controlCenter");SurfaceView layer=(SurfaceView)get(control,"highResolution");Rect bounds=layer.getHolder().getSurfaceFrame();check(bounds.width()>layer.getWidth()&&bounds.height()>layer.getHeight(),"control center uses a higher-resolution buffer");check(((Dialog)get(activity,"sheet")).getCurrentFocus()!=null,"control center retains remote focus");});
-        main(()->activity.showSystemSettings());
+        main(activity::backupMenu);
         waitFor(()->surface("dialogHighResolution"));
         SurfaceView panel=surface("dialogHighResolution");Rect panelSize=panel.getHolder().getSurfaceFrame();check(panelSize.width()>panel.getWidth()&&panelSize.height()>panel.getHeight(),"settings panel uses a higher-resolution buffer");copy(panel,false);
-        main(()->{Dialog dialog=(Dialog)get(activity,"sheet");check(dialog.getCurrentFocus()!=null,"settings panel retains remote focus");dialog.dismiss();activity.showHomeLayout(null);});
+        main(()->{Dialog dialog=(Dialog)get(activity,"sheet");check(dialog.getCurrentFocus()!=null,"settings panel retains remote focus");dialog.dismiss();activity.showSystemSettings();});
         toggle();waitFor(()->{main(()->{if(home.getBoolean("home_4k",true)||get(activity,"highResolution")!=null)throw new IllegalStateException("4K did not turn off");});});
         check(true,"turning 4K off restores standard rendering");
         toggle();waitFor(()->surface("highResolution"));

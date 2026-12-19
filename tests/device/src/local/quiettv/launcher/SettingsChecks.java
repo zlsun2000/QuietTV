@@ -40,6 +40,9 @@ public final class SettingsChecks extends Instrumentation {
         frames();
     }
     private void press(int key)throws Exception{sendKeyDownUpSync(key);frames();}
+    private void section(ControlCenter.Section target)throws Exception{
+        main(()->tab(target).requestFocus());frames();controlPage(target,null);
+    }
     private void back()throws Exception{press(KeyEvent.KEYCODE_BACK);}
     private void controlPage(ControlCenter.Section section,String key)throws Exception{
         main(()->{
@@ -70,12 +73,13 @@ public final class SettingsChecks extends Instrumentation {
             check(((TextView)controlView("control-footer-status")).getText().toString().equals(defaultHome+" · "+version),
                     "control center footer reports default home state and version");
         });
-        press(KeyEvent.KEYCODE_DPAD_RIGHT);controlPage(ControlCenter.Section.HOME,"split");
-        press(KeyEvent.KEYCODE_DPAD_DOWN);controlPage(ControlCenter.Section.HOME,"favorites");
+        press(KeyEvent.KEYCODE_DPAD_RIGHT);controlPage(ControlCenter.Section.HOME,"organize");
+        press(KeyEvent.KEYCODE_DPAD_DOWN);controlPage(ControlCenter.Section.HOME,"groups");
         press(KeyEvent.KEYCODE_DPAD_LEFT);controlPage(ControlCenter.Section.HOME,null);
-        press(KeyEvent.KEYCODE_DPAD_DOWN);controlPage(ControlCenter.Section.NETWORK,null);
-        press(KeyEvent.KEYCODE_DPAD_DOWN);controlPage(ControlCenter.Section.INPUTS,null);
-        clickAction("refresh-inputs");controlPage(ControlCenter.Section.INPUTS,"refresh-inputs");
+        for(ControlCenter.Section dest:new ControlCenter.Section[]{ControlCenter.Section.WALLPAPER,ControlCenter.Section.PLAYBACK,ControlCenter.Section.WEATHER,ControlCenter.Section.NETWORK}){
+            press(KeyEvent.KEYCODE_DPAD_DOWN);controlPage(dest,null);
+        }
+        clickAction("refresh-inputs");controlPage(ControlCenter.Section.NETWORK,"refresh-inputs");
         back();main(()->check(dialog()==null,"Back from input controls closes the panel"));
         main(()->((View)field("root")).findViewWithTag("network-status").performClick());frames();
         controlPage(ControlCenter.Section.NETWORK,null);
@@ -85,32 +89,46 @@ public final class SettingsChecks extends Instrumentation {
             check(indicator.getContentDescription().toString().equals(network),"desktop indicator reflects Android network state");
             check(((TextView)controlView("control-section-status")).getText().toString().startsWith(network),"network page uses the same status as the desktop");
         });
-        press(KeyEvent.KEYCODE_DPAD_UP);controlPage(ControlCenter.Section.HOME,null);
-        clickAction("appearance");page(R.string.settings_appearance,0,"control personalization");
-        back();controlPage(ControlCenter.Section.HOME,"appearance");
-        main(()->tab(ControlCenter.Section.SETTINGS).requestFocus());frames();
-        clickAction("desktop-settings");page(R.string.toolbar_home_settings,0,"settings root");
-        back();controlPage(ControlCenter.Section.SETTINGS,"desktop-settings");
-        clickAction("desktop-settings");page(R.string.toolbar_home_settings,0,"settings root after returning");
-        click(0);click(2);page(R.string.settings_appearance,2,"image motion change");check(!home.getBoolean("wallpaper_motion",true),"image motion saves immediately");click(2);click(4);page(R.string.settings_appearance,4,"second appearance change");check(!home.getBoolean("banners",true),"banner change saves without leaving settings");
-        click(3);click(1);page(R.string.appearance_colors,1,"theme change");check(home.getInt("theme",-1)==1,"theme selection is persisted");back();page(R.string.settings_appearance,3,"theme Back");back();page(R.string.toolbar_home_settings,0,"appearance Back");
-        click(2);main(()->check(option(6)!=null&&option(7)==null,"all playback actions are reachable on one page"));
-        click(0);page(R.string.settings_playback,0,"direct recording toggle");
-        check(history.getBoolean("enabled",false)&&!history.getBoolean("generic_enabled",false),"showing history preserves source choices");
-        click(0);click(1);page(R.string.settings_playback,1,"media detection toggle");click(1);
-        click(3);page(R.string.media_permission_title,0,"permission explanation");back();page(R.string.settings_playback,3,"permission Back");
-        click(2);page(R.string.media_apps_title,-1,"per-app sources");
+        section(ControlCenter.Section.SETTINGS);
+        main(()->check(action("desktop-settings")==null&&action("backup")!=null,"one settings surface with direct backup access"));
+        clickAction("backup");back();controlPage(ControlCenter.Section.SETTINGS,"backup");
+        section(ControlCenter.Section.WALLPAPER);
+        clickAction("motion");controlPage(ControlCenter.Section.WALLPAPER,"motion");
+        check(!home.getBoolean("wallpaper_motion",true),"image motion saves immediately");
+        clickAction("motion");clickAction("shade");controlPage(ControlCenter.Section.WALLPAPER,"shade");
+        clickAction("slides");back();controlPage(ControlCenter.Section.WALLPAPER,"slides");
+        clickAction("colors");click(1);page(R.string.appearance_colors,1,"theme change");
+        check(home.getInt("theme",-1)==1,"theme selection is persisted");
+        back();controlPage(ControlCenter.Section.WALLPAPER,"colors");
+        main(()->check(action("motion")==null,"themes hide picture motion"));
+        section(ControlCenter.Section.PLAYBACK);
+        main(()->check(action("detect")==null&&action("tools")!=null,"disabled playback collapses optional settings"));
+        clickAction("record");controlPage(ControlCenter.Section.PLAYBACK,"record");
+        check(history.getBoolean("enabled",false)&&!history.getBoolean("generic_enabled",false),"recording preserves source choices");
+        clickAction("detect");controlPage(ControlCenter.Section.PLAYBACK,"detect");clickAction("detect");
+        clickAction("apps");page(R.string.media_apps_title,-1,"per-app sources");
         main(()->{View first=option(0);if(first!=null){first.requestFocus();first.performClick();}});frames();
-        page(R.string.media_apps_title,-1,"per-app change");back();page(R.string.settings_playback,2,"source list Back");
-        click(4);page(R.string.playback_rules,-1,"integrations");back();page(R.string.settings_playback,4,"rules Back");
-        int records=new HistoryStore(c).list().size();click(6);click(0);page(R.string.settings_playback,6,"cancel history deletion");
-        check(new HistoryStore(c).list().size()==records,"cancel leaves existing history intact");back();
-        click(3);click(2);page(R.string.weather_title,2,"weather units");WeatherRepository weather=(WeatherRepository)field("weather");check(!weather.enabled()&&!weather.consented(),"changing units does not consent to or enable network weather");click(0);page(R.string.weather_consent_title,0,"weather consent");click(2);page(R.string.weather_title,0,"declining weather terms");back();
-        click(1);click(1);click(0);click(1);main(()->check(dialog()!=null&&dialog().getCurrentFocus()==option(1),"category layout changes keep their editor and focus"));back();page(R.string.settings_categories,0,"category Back");back();page(R.string.settings_apps,1,"categories Back");click(0);main(()->check(dialog()==null&&(Boolean)field("manage"),"app organization intentionally opens the desktop editor"));back();page(R.string.settings_apps,0,"organization Back");back();
+        page(R.string.media_apps_title,-1,"per-app change");back();controlPage(ControlCenter.Section.PLAYBACK,"apps");
+        clickAction("tools");click(2);page(R.string.media_permission_title,0,"permission explanation");back();
+        click(0);page(R.string.playback_rules,-1,"integrations");back();
+        int records=new HistoryStore(c).list().size();click(3);click(0);
+        check(new HistoryStore(c).list().size()==records,"cancel leaves existing history intact");
+        back();controlPage(ControlCenter.Section.PLAYBACK,"tools");
+        section(ControlCenter.Section.WEATHER);
+        main(()->check(action("unit")==null,"disabled weather hides units"));
+        clickAction("weather");page(R.string.weather_consent_title,0,"weather consent");click(2);
+        controlPage(ControlCenter.Section.WEATHER,"weather");
+        WeatherRepository weather=(WeatherRepository)field("weather");
+        check(!weather.enabled()&&!weather.consented(),"declining weather terms leaves network weather off");
+        section(ControlCenter.Section.HOME);
+        clickAction("banners");controlPage(ControlCenter.Section.HOME,"banners");
+        check(!home.getBoolean("banners",true),"banner change saves without leaving settings");
+        clickAction("groups");click(0);click(1);main(()->check(dialog()!=null&&dialog().getCurrentFocus()==option(1),"category layout changes retain focus"));
+        back();page(R.string.settings_categories,0,"category Back");back();controlPage(ControlCenter.Section.HOME,"groups");
+        clickAction("organize");main(()->check(dialog()==null&&(Boolean)field("manage"),"organization opens desktop editor"));
+        back();controlPage(ControlCenter.Section.HOME,"organize");back();
         Configuration original=new Configuration(activity.getResources().getConfiguration());
-        try{main(()->{Configuration large=new Configuration(original);large.fontScale=1.6f;large.setLocale(Locale.US);activity.getResources().updateConfiguration(large,activity.getResources().getDisplayMetrics());activity.render();activity.showSettings();});frames();page(R.string.toolbar_home_settings,1,"English large-font settings");
-            for(int index:new int[]{0,4}){final int i=index;main(()->option(i).requestFocus());frames();main(()->{View button=option(i);Rect visible=new Rect();check(button.getGlobalVisibleRect(visible)&&visible.height()==button.getHeight(),"large-font action "+i+" is completely reachable");});}
-            main(()->{activity.invalidateControlCenter();activity.showHomeLayout(null);});frames();
+        try{main(()->{Configuration large=new Configuration(original);large.fontScale=1.6f;large.setLocale(Locale.US);activity.getResources().updateConfiguration(large,activity.getResources().getDisplayMetrics());activity.render();activity.invalidateControlCenter();activity.showSettings();});frames();
             controlPage(ControlCenter.Section.HOME,null);
             main(()->{
                 View date=(View)field("dateLabel");Rect visible=new Rect();
@@ -118,23 +136,21 @@ public final class SettingsChecks extends Instrumentation {
             });
             press(KeyEvent.KEYCODE_DPAD_RIGHT);
             main(()->action("split").requestFocus());frames();
-            for(String key:new String[]{"split","favorites","playback","inputs"}){
+            for(String key:new String[]{"split","favorites","inputs","banners"}){
                 controlPage(ControlCenter.Section.HOME,key);
                 main(()->{
                     View row=action(key);Rect visible=new Rect();
                     check(row.getGlobalVisibleRect(visible)&&visible.height()==row.getHeight(),"large-font switch "+key+" is completely reachable");
                 });
-                if(!"inputs".equals(key))press(KeyEvent.KEYCODE_DPAD_DOWN);
+                if(!"banners".equals(key))press(KeyEvent.KEYCODE_DPAD_DOWN);
             }
-            main(activity::showSettings);frames();
         }finally{main(()->{activity.getResources().updateConfiguration(original,activity.getResources().getDisplayMetrics());activity.invalidateControlCenter();});}
-        back();controlPage(ControlCenter.Section.HOME,"inputs");
-        back();main(()->check(dialog()==null,"Back from control center closes the panel"));
-        main(activity::showSettings);frames();click(5);
-        clickAction("split");clickAction("favorites");clickAction("playback");clickAction("inputs");
+        back();main(()->check(dialog()==null,"one Back closes settings"));
+        press(KeyEvent.KEYCODE_MENU);controlPage(ControlCenter.Section.HOME,null);
+        clickAction("split");clickAction("favorites");clickAction("inputs");
         check(home.getBoolean("home_split_rows",false)&&!home.getBoolean("home_show_favorites",true)
-                &&history.getBoolean("enabled",false)&&!home.getBoolean("home_show_inputs",true),"home layout saves all four switches");
-        back();page(R.string.toolbar_home_settings,5,"layout Back from desktop settings");
+                &&history.getBoolean("enabled",false)&&!home.getBoolean("home_show_inputs",true),"layout and playback choices persist");
+        back();
         MainActivity previous=activity;
         ActivityMonitor recreated=addMonitor(MainActivity.class.getName(),null,false);
         MainActivity next=null;
@@ -160,14 +176,15 @@ public final class SettingsChecks extends Instrumentation {
         });
         main(activity::showControlCenter);frames();controlPage(ControlCenter.Section.HOME,null);
         main(()->{
-            String[] keys={"split","favorites","playback","inputs"};
-            boolean[] states={true,false,true,false};
+            String[] keys={"split","favorites","inputs","banners"};
+            boolean[] states={true,false,false,false};
             for(int i=0;i<keys.length;i++){
                 String state=activity.getString(states[i]?R.string.setting_on:R.string.setting_off);
                 check(action(keys[i]).getContentDescription().toString().endsWith(" · "+state),keys[i]+" is restored after Activity recreation");
             }
         });
-        home.edit().remove("home_split_rows").remove("home_show_favorites").remove("home_show_inputs").commit();
+        section(ControlCenter.Section.PLAYBACK);main(()->check(action("detect")!=null,"recording restored after recreation"));
+        home.edit().remove("shade").remove("home_split_rows").remove("home_show_favorites").remove("home_show_inputs").commit();
         history.edit().putBoolean("enabled",false).commit();
         result.putString("passed",checks+" settings navigation checks");finish(Activity.RESULT_OK,result);
     }catch(Throwable error){result.putString("failed",error.toString());finish(Activity.RESULT_CANCELED,result);}}

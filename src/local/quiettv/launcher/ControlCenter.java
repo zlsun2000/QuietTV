@@ -29,8 +29,10 @@ import java.util.Objects;
 final class ControlCenter extends Dialog {
     enum Section {
         HOME(R.string.settings_home_layout, UiIcon.Glyph.LAYOUT),
+        WALLPAPER(R.string.settings_appearance, UiIcon.Glyph.PICTURE),
+        PLAYBACK(R.string.settings_playback, UiIcon.Glyph.PLAYBACK),
+        WEATHER(R.string.weather_title, UiIcon.Glyph.CLOUD),
         NETWORK(R.string.control_network, UiIcon.Glyph.WIFI),
-        INPUTS(R.string.toolbar_inputs, UiIcon.Glyph.INPUT),
         SETTINGS(R.string.control_settings, UiIcon.Glyph.SETTINGS);
 
         final int label;
@@ -113,9 +115,9 @@ final class ControlCenter extends Dialog {
         super(host);
         this.host = host;
         version = versionName();
-        panelWidth = host.dp(802);
+        panelWidth = host.dp(840);
         float fontScale = host.getResources().getConfiguration().fontScale;
-        panelHeight = host.dp(464 + Math.min(106, Math.round(110 * Math.max(0, fontScale - 1))));
+        panelHeight = host.dp(546 + Math.min(72, Math.round(110 * Math.max(0, fontScale - 1))));
 
         surface = column();
         surface.setTag("control-center");
@@ -128,7 +130,7 @@ final class ControlCenter extends Dialog {
 
         LinearLayout header = new LinearLayout(host);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView mark = icon(UiIcon.Glyph.CONTROLS, 23, ACCENT);
+        ImageView mark = icon(UiIcon.Glyph.SETTINGS, 23, ACCENT);
         mark.setBackground(pill(0xff263f4a, 12, 0xff38545e));
         mark.setPadding(host.dp(8), host.dp(8), host.dp(8), host.dp(8));
         header.addView(mark, new LinearLayout.LayoutParams(host.dp(39), host.dp(39)));
@@ -297,6 +299,7 @@ final class ControlCenter extends Dialog {
     }
 
     void present(Position position) {
+        if (section != position.section) detailScroll.scrollTo(0,0);
         position(position);
         refresh();
         if (!isShowing()) {
@@ -378,13 +381,17 @@ final class ControlCenter extends Dialog {
             });
             row.style(false, false);
             actions.add(row);
-            addRow(rows, row, 6);
+            addRow(rows, row, 5);
         }
         rebuilding = false;
         if (restore != null && isShowing()) {
             focusedAction = restore;
             focusActions();
         }
+    }
+
+    void returnTo(Section tab) {
+        present(new Position(tab, lastAction.get(tab)));
     }
 
     void focusSaved() {
@@ -404,6 +411,7 @@ final class ControlCenter extends Dialog {
                 return;
             }
         }
+        focusedAction = items.get(0).key;
         actions.get(0).requestFocus();
     }
 
@@ -470,7 +478,7 @@ final class ControlCenter extends Dialog {
         Row(String title, String subtitle, UiIcon.Glyph glyph, Boolean checked, boolean opensPage) {
             super(host);
             setGravity(Gravity.CENTER_VERTICAL);
-            setMinimumHeight(host.dp(48));
+            setMinimumHeight(host.dp(46));
             setPaddingRelative(host.dp(12), host.dp(10), host.dp(12), host.dp(10));
             setFocusableInTouchMode(true);
             setClickable(true);

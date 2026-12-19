@@ -46,23 +46,23 @@ public final class DisplayChecks extends Instrumentation {
         // The app list and enabled synthetic playback record are the display fixture.
         main(()->{home.edit().remove("home_split_rows").remove("home_show_favorites").putString("groups","[{\"id\":\"favorites\",\"title\":\"Favorites\",\"row\":false},{\"id\":\"all\",\"title\":\"Synthetic grid\",\"row\":false}]").commit();a.loadGroups();a.render();});frames(a);
         main(()->{int favorite=rowContaining(a,"favorites|"),recent=rowContaining(a,"recent|");check(favorite>0&&favorite==recent,"legacy home defaults to the shared favorite/recent band");check(!home.contains("home_split_rows")&&!home.contains("home_show_favorites"),"legacy defaults need no migration or preference reset");});
-        main(a::showSettings);frames(a);choose(a,5);toggle(a,"split");
+        main(a::showSettings);frames(a);toggle(a,"split");
         main(()->{int favorite=rowContaining(a,"favorites|"),recent=rowContaining(a,"recent|");check(home.getBoolean("home_split_rows",false),"split switch is saved");check(favorite>0&&recent>favorite,"split switch creates separate ordered rows");int favoriteCards=0;for(View v:focusRows(a).get(favorite))if(v.getTag()!=null&&v.getTag().toString().startsWith("favorites|"))favoriteCards++;check(favoriteCards==3,"split favorites is one horizontal row despite legacy grid preference");});
         String records=history.getString("records","");
-        toggle(a,"playback");
+        main(a::showContentSettings);frames(a);toggle(a,"record");
         main(()->{
             check(!history.getBoolean("enabled",true),"playback switch saves the disabled state");
             check(rowContaining(a,"recent|")==-1&&rowContaining(a,"empty|recent")==-1
                     &&!hasHeading(a,R.string.heading_continue_playing),"disabled playback removes the whole split section");
             check(!records.isEmpty()&&records.equals(history.getString("records","")),"turning off playback preserves stored records");
         });
-        toggle(a,"playback");
+        toggle(a,"record");
         main(()->check(rowContaining(a,"recent|")>0,"turning playback back on restores the saved card"));
         // Move recent past inputs and then favorites past both via the real category editor.
         main(a::showGroups);frames(a);choose(a,1);choose(a,1);main(a::showGroups);frames(a);choose(a,0);choose(a,2);choose(a,2);
         main(()->{int favorite=rowContaining(a,"favorites|"),recent=rowContaining(a,"recent|");check(recent>0&&favorite>recent,"category move controls reorder both independent rows");a.loadGroups();a.render();});frames(a);
         main(()->check(rowContaining(a,"recent|")>0&&rowContaining(a,"favorites|")>rowContaining(a,"recent|"),"group order survives reload from legacy-upgraded preferences"));
-        main(()->a.showHomeLayout(null));frames(a);toggle(a,"favorites");
+        main(()->a.showSettings());frames(a);toggle(a,"favorites");
         main(()->{check(!home.getBoolean("home_show_favorites",true),"favorites visibility switch is saved");check(rowContaining(a,"favorites|")==-1&&rowContaining(a,"recent|")>0,"hidden favorites leave an independent recent row");});
         toggle(a,"split");
         main(()->{check(!home.getBoolean("home_split_rows",true)&&!home.getBoolean("home_show_favorites",true),"both switch values survive reopening and toggling");check(rowContaining(a,"favorites|")==-1&&rowContaining(a,"recent|")>0,"hidden favorites leave recent independent in default layout");});
@@ -91,7 +91,7 @@ public final class DisplayChecks extends Instrumentation {
             home.edit().remove("home_show_inputs").commit();
             ((Set<String>)field(a,"favorites")).add(port.key());
             scan.invoke(a,new ArrayList<>(Collections.singletonList(port)));
-            a.showHomeLayout(null);
+            a.showSettings();
         });frames(a);
         main(()->{
             View root=(View)field(a,"root");
@@ -106,7 +106,7 @@ public final class DisplayChecks extends Instrumentation {
                     &&root.findViewWithTag("favorites|"+port.key())==null,"hiding inputs removes the row and its shortcuts from home");
             Dialog dialog=(Dialog)field(a,"sheet");
             View decor=dialog.getWindow().getDecorView();
-            decor.findViewWithTag("control-tab:INPUTS").requestFocus();
+            decor.findViewWithTag("control-tab:NETWORK").requestFocus();
             check(decor.findViewWithTag("control-action:"+port.key())!=null,"hidden home inputs are still selectable in the control center");
             decor.findViewWithTag("control-tab:HOME").requestFocus();
         });

@@ -75,7 +75,7 @@ final class SlideShow {
         v.setAlpha(0f);layer.addView(v,new FrameLayout.LayoutParams(-1,-1));return v;
     }
     void resume(){
-        if(active||layer==null||mode()==0)return;
+        if(active||layer==null||mode()==0||(mode()==2&&!channelSupport()))return;
         active=true;int ticket=++generation;int kind=mode();index=0;misses=0;
         CancellationSignal token=signal();
         task=io.submit(()->{
@@ -208,28 +208,64 @@ final class SlideShow {
     private void mode(int n){
         prefs.edit().putInt("slide_mode",n).apply();host.render();menu();
     }
+    boolean channelSupport(){
+        if(Build.VERSION.SDK_INT<26)return false;
+        try{
+            ProviderInfo p=host.getPackageManager().resolveContentProvider("android.media.tv",0);
+            return p!=null&&p.enabled&&p.applicationInfo!=null&&p.applicationInfo.enabled
+                &&(p.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0;
+        }catch(RuntimeException e){return false;}
+    }
+    private int savedPictures(){
+        int count=0;File[] files=host.wallpaperLibrary().listFiles();
+        if(files!=null)for(File f:files)if(Wallpapers.picture(f)&&f.isFile()&&++count>=64)break;
+        return count;
+    }
     void menu(){
-        String[] modes={"使用原背景","已保存图片","系统推荐频道","指定相册"};
-        host.settingsPanel("slides","背景轮播与亮度","当前："+modes[mode()]+
-            "\n推荐模式只读取勾选的频道，内容可能因账号而异。无合适横图时显示原背景。聚焦标题可暂停轮播，长按可隐藏节目。",new String[]{
-            "使用原背景","轮播已导入的图片","选择相册文件夹","选择系统推荐频道（实验）",
-            "切换间隔 · "+seconds()+" 秒","背景加深 · "+prefs.getInt("shade",0)+"%",
-            "频道联网海报 · "+(prefs.getBoolean("slide_web",false)?"已开启":"已关闭"),"取消所有隐藏"
-        },i->{
-            if(i<=1)mode(i);
-            else if(i==2)try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),930);}
-                catch(Exception e){toast("系统无法选择文件夹，可选择已导入的图片");menu();}
-            else if(i==3)channels(true);
-            else if(i==4){prefs.edit().putInt("slide_seconds",SlidePolicy.interval(seconds())).apply();host.render();menu();}
-            else if(i==5){prefs.edit().putInt("shade",(prefs.getInt("shade",0)+10)%90).apply();host.render();menu();}
-            else if(i==6){
-                if(prefs.getBoolean("slide_web",false)){prefs.edit().putBoolean("slide_web",false).apply();host.render();menu();}
-                else host.settingsPanel("slides-network","允许加载频道海报？","只读取所选频道提供的公开图片。图片网站可见公网 IP 和图片路径，可能推断你的偏好。仅在桌面显示期间联网。",new String[]{"取消","允许加载"},v->{
-                    if(v==1){prefs.edit().putBoolean("slide_web",true).apply();host.render();}menu();
-                },this::menu);
-            }else{prefs.edit().remove("slide_hidden").apply();host.render();menu();}
-        },host::showAppearance);
+        int n=mode(),count=savedPictures();
+        String[] modes={"已关闭","已保存的图片","节目海报","相册文件夹"};
+        ArrayList<String> names=new ArrayList<>();
+        ArrayList<Runnable> actions=new ArrayList<>();
+        if(n!=0){
+            names.add("关闭轮播，恢复原壁纸");actions.add(()->mode(0));
+            names.add("切换间隔  ·  "+seconds()+" 秒");actions.add(()->{
+                prefs.edit().putInt("slide_seconds",SlidePolicy.interval(seconds())).apply();host.render();menu();
+            });
+        }
+        if(count>=2&&n!=1){
+            names.add("轮播已保存的 "+count+" 张图片");actions.add(()->mode(1));
+        }
+        names.add("添加壁纸图片");actions.add(host::chooseWallpaper);
+        if(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(host.getPackageManager())!=null){
+            names.add("选择相册文件夹");actions.add(()->{
+                try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),930);}
+                catch(Exception e){toast("无法读取文件夹，请分别添加图片");menu();}
+            });
+        }
+        if(channelSupport()){
+            names.add("节目海报轮播");actions.add(this::channelInfo);
+        }
+        String detail="当前 · "+modes[n];
+        if(count<2)detail+="\n已保存 "+count+" 张图片。添加至少 2 张图片即可轮播，视频不会加入轮播。";
+        host.settingsPanel("slides","壁纸轮播",detail,names.toArray(new String[0]),i->actions.get(i).run(),host::showAppearance);
+    }
+    private void channelInfo(){
+        ArrayList<String> names=new ArrayList<>();
+        names.add("选择节目来源");
+        if(!prefs.getStringSet("slide_sources",Collections.emptySet()).isEmpty()||prefs.getBoolean("slide_web",false))
+            names.add("联网加载海报  ·  "+(prefs.getBoolean("slide_web",false)?"开":"关"));
+        boolean hidden=!prefs.getStringSet("slide_hidden",Collections.emptySet()).isEmpty();
+        if(hidden)names.add("恢复已隐藏的节目");
+        host.settingsPanel("channel-info","节目海报轮播","用视频应用分享的节目横图做壁纸。选中标题按确认尝试打开节目，长按隐藏。没有可用海报时保留原壁纸。",
+            names.toArray(new String[0]),i->{
+                if(i==0){channels(true);return;}
+                if(hidden&&i==names.size()-1){prefs.edit().remove("slide_hidden").apply();host.render();channelInfo();return;}
+                if(prefs.getBoolean("slide_web",false)){prefs.edit().putBoolean("slide_web",false).apply();host.render();channelInfo();}
+                else host.settingsPanel("slides-network","允许加载频道海报？","仅在桌面显示期间加载。图片网站可见公网 IP 和图片路径，可能推断你的偏好。",new String[]{"取消","允许加载"},v->{
+                    if(v==1){prefs.edit().putBoolean("slide_web",true).apply();host.render();}channelInfo();
+                },this::channelInfo);
+            },this::menu);
     }
     void tree(Uri tree){
         if(tree!=null)try{
@@ -243,12 +279,12 @@ final class SlideShow {
         menu();
     }
     void channels(boolean prompt){
-        if(Build.VERSION.SDK_INT<26){toast("系统推荐频道需要 Android 8 或更新版本");menu();return;}
+        if(!channelSupport()){menu();return;}
         if(prompt&&host.checkSelfPermission(TvHistoryInspection.READ)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
             host.requestPermissions(new String[]{TvHistoryInspection.READ},931);return;
         }
         String reason=WatchNextHistory.availability(host);
-        if(!reason.isEmpty()){toast(reason);menu();return;}
+        if(!reason.isEmpty()){host.settingsPanel("channel-denied","无法读取节目",reason,new String[]{"返回"},i->channelInfo(),this::channelInfo);return;}
         int ticket=generation;CancellationSignal token=signal();
         io.execute(()->{
             ArrayList<PreviewChannels.Channel> sources=new ArrayList<>();
@@ -257,19 +293,19 @@ final class SlideShow {
         });
     }
     private void sourceMenu(ArrayList<PreviewChannels.Channel> sources){
-        if(sources.isEmpty()){toast("系统没有提供可读取的推荐频道");menu();return;}
+        if(sources.isEmpty()){host.settingsPanel("no-channels","暂无节目来源","电视没有提供可读取的节目频道。你仍可使用本地图片轮播。",new String[]{"返回壁纸轮播"},i->menu(),this::menu);return;}
         Set<String> selected=new HashSet<>(prefs.getStringSet("slide_sources",Collections.emptySet()));
         Set<String> known=new HashSet<>();for(PreviewChannels.Channel c:sources)known.add(c.key);
         selected.retainAll(known);
         String[] names=new String[sources.size()+1];names[0]="使用选中的频道";
         for(int i=0;i<sources.size();i++){PreviewChannels.Channel ch=sources.get(i);names[i+1]=(selected.contains(ch.key)?"✓  ":"○  ")+ch.name;}
-        host.settingsPanel("channels","系统推荐频道","最多选择 8 个频道。不会使用继续播放记录。需要联网的海报请在上一级单独开启。",names,i->{
-            if(i==0){mode(selected.isEmpty()?0:2);return;}
+        host.settingsPanel("channels","选择节目来源","最多选择 8 个频道。若频道只提供网络图片，请返回上一级开启联网加载。",names,i->{
+            if(i==0){prefs.edit().putInt("slide_mode",selected.isEmpty()?0:2).apply();host.render();channelInfo();return;}
             String key=sources.get(i-1).key;
             if(!selected.remove(key)){if(selected.size()<8)selected.add(key);else toast("最多选择 8 个频道");}
             prefs.edit().putStringSet("slide_sources",selected).apply();
             if(mode()==2)host.render();
             sourceMenu(sources);
-        },this::menu);
+        },this::channelInfo);
     }
 }

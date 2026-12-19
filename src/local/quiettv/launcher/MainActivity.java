@@ -24,10 +24,6 @@ import java.util.concurrent.Executors;
 /** Native TV UI; independently implemented, with FLauncher and Emotn UI references. */
 public class MainActivity extends Activity {
     private static final int WHITE=0xfff2f5fa, MUTED=0xffa9b6c7;
-    private static final UiIcon.Glyph[] SETTINGS_ICONS = {
-            UiIcon.Glyph.PICTURE, UiIcon.Glyph.APPS, UiIcon.Glyph.PLAYBACK,
-            UiIcon.Glyph.CLOUD, UiIcon.Glyph.SETTINGS, UiIcon.Glyph.LAYOUT
-    };
     private SharedPreferences prefs;
     private Set<String> hidden, favorites;
     private final ArrayList<App> apps=new ArrayList<>();
@@ -71,12 +67,11 @@ public class MainActivity extends Activity {
     private boolean controlWarmScheduled;
     private boolean controlWarmDone,controlCenterStale;
     private ControlCenter.Position controlPosition;
-    private Runnable controlBack;
+
     private NetworkStatus networkStatus = NetworkStatus.UNKNOWN;
     private boolean networkWasOffline;
     private Tool networkButton;
     private boolean networkReceiverRegistered;
-    private boolean appearanceFromControl;
     private final HashMap<String,Integer> settingsFocus=new HashMap<>();
     private Runnable settingsReturn;
     private boolean settingsOpen;
@@ -296,7 +291,7 @@ public class MainActivity extends Activity {
         tools.add(networkButton);
         header.addView(networkButton);
         Tool controlButton = tool(getString(R.string.control_center), "home-settings",
-                UiIcon.Glyph.CONTROLS, this::showControlCenter);
+                UiIcon.Glyph.SETTINGS, this::showControlCenter);
         tools.add(controlButton);
         header.addView(controlButton);
         focusRows.add(tools);
@@ -421,22 +416,18 @@ public class MainActivity extends Activity {
     }
 
     String settingState(String label,boolean enabled){return label+"  "+(enabled?"●":"○")+" "+getString(enabled?R.string.setting_on:R.string.setting_off);}
-    void showContentSettings(){
-        settingsPanel("playback",getString(R.string.settings_playback),"最多显示 8 条记录。关闭后停止记录并隐藏这一行，已有记录会保留。\n媒体识别："+GenericMediaHistory.availability(this),new String[]{
-            settingState("显示并记录继续播放",history.enabled()),settingState(getString(R.string.playback_detect),history.genericEnabled()),
-            getString(R.string.media_apps_title),"权限与运行状态","适配规则与导入","联网封面与缓存",getString(R.string.playback_clear)
+    void showContentSettings(){returnToSettings(ControlCenter.Section.PLAYBACK);}
+    void playbackTools(){
+        settingsPanel("playback-tools","续播管理","媒体识别 · "+GenericMediaHistory.availability(this),new String[]{
+            "适配规则与导入","封面与缓存","权限与连接诊断","清空播放记录"
         },i->{
-            if(i<2){
-                if(i==0)history.enabled(!history.enabled());else history.genericEnabled(!history.genericEnabled());
-                GenericMediaHistory.ensureConnected(this);render();showContentSettings();
-            }else if(i==2)showMediaApps(this::showContentSettings);
-            else if(i==3)showMediaPermission(this::showContentSettings);
-            else if(i==4)showPlaybackRules();
-            else if(i==5)artworkSettings();
-            else settingsPanel("clear-history",getString(R.string.playback_clear_confirm),"将清除静幕的播放记录和封面缓存，原应用中的记录不受影响。",new String[]{getString(R.string.cancel),getString(R.string.playback_clear)},n->{
-                if(n==1){history.clear();render();}showContentSettings();
-            },this::showContentSettings);
-        },this::showSettings);
+            if(i==0)showPlaybackRules();
+            else if(i==1)artworkSettings();
+            else if(i==2)showMediaPermission(this::playbackTools);
+            else settingsPanel("clear-history","清空播放记录？","仅清除静幕的播放记录和缓存，原应用的记录会保留。",new String[]{"取消","清空"},n->{
+                if(n==1){history.clear();render();}playbackTools();
+            },this::playbackTools);
+        },this::showContentSettings);
     }
     private void artworkSettings(){
         long bytes=0;File[] files=new File(getCacheDir(),"media_artwork").listFiles();
@@ -451,12 +442,12 @@ public class MainActivity extends Activity {
             }else if(i==0)prefs.edit().putBoolean("rule_images",false).apply();
             else{MediaArtwork.prune(this,true);render();Toast.makeText(this,"已清除封面，原记录保留",Toast.LENGTH_SHORT).show();}
             artworkSettings();
-        },this::showContentSettings);
+        },this::playbackTools);
     }
     void showPlaybackRules(){
         PlaybackRules registry=PlaybackRules.get(this);ArrayList<PlaybackRule> rules=registry.list();String[] labels=new String[rules.size()+1];labels[0]="＋ 导入 JSON 规则";
         for(int i=0;i<rules.size();i++){PlaybackRule rule=rules.get(i);labels[i+1]=rule.name+" · v"+rule.revision+" · "+registry.status(rule);}
-        settingsPanel("rules",getString(R.string.playback_rules),getString(R.string.playback_rules_hint),labels,i->{if(i==0)pickPlaybackRule();else showPlaybackRule(rules.get(i-1));},this::showContentSettings);
+        settingsPanel("rules",getString(R.string.playback_rules),getString(R.string.playback_rules_hint),labels,i->{if(i==0)pickPlaybackRule();else showPlaybackRule(rules.get(i-1));},this::playbackTools);
     }
     void showPlaybackRule(PlaybackRule rule){
         PlaybackRules registry=PlaybackRules.get(this);ArrayList<String> labels=new ArrayList<>();labels.add(registry.enabled(rule)?"停用规则":"启用规则");labels.add("检查配置与最近记录");boolean rollback=registry.canRollback(rule);if(rollback)labels.add("回退上一个版本（停用）");boolean removable=!rule.builtin&&!rule.id.equals(PlaybackRule.BILI)&&!rule.id.equals(PlaybackRule.QIYI);if(removable)labels.add("删除规则（保留记录）");labels.add("返回规则列表");
@@ -485,7 +476,7 @@ public class MainActivity extends Activity {
 
 
     void showMediaPermission(Runnable back){
-        settingsPanel("media-permission",getString(R.string.media_permission_title),getString(R.string.media_permission_body,GenericMediaHistory.availability(this))+"\n通知访问："+(GenericMediaHistory.permission(this)?"已授权":"未授权")+"\n监听服务："+(GenericMediaHistory.serviceConnected()?"已连接":"未连接")+"\n系统继续观看："+(WatchNextHistory.availability(this).isEmpty()?"可查询":WatchNextHistory.availability(this))+"\n已授权仍无记录时，请尝试重连。若仍未连接，请到系统设置关闭再开启通知访问。",new String[]{getString(R.string.media_permission_open),"尝试重新连接",getString(R.string.back)},i->{
+        settingsPanel("media-permission",getString(R.string.media_permission_title),getString(R.string.media_permission_body,GenericMediaHistory.availability(this))+"\n通知访问："+(GenericMediaHistory.permission(this)?"已授权":"未授权")+"\n监听服务："+(GenericMediaHistory.serviceConnected()?"已连接":"未连接")+"\n系统继续观看："+(!slides.channelSupport()?"系统未提供节目表":WatchNextHistory.availability(this).isEmpty()?"可查询":WatchNextHistory.availability(this))+"\n已授权仍无记录时，请尝试重连。若仍未连接，请到系统设置关闭再开启通知访问。",new String[]{getString(R.string.media_permission_open),"尝试重新连接",getString(R.string.back)},i->{
             if(i==0){Intent intent=SystemEntrypoints.notificationAccessSettings(this);if(intent==null){Toast.makeText(this,R.string.media_permission_missing,Toast.LENGTH_LONG).show();showMediaPermission(back);}else{settingsReturn=()->showMediaPermission(back);launch(intent,getString(R.string.media_permission_title));}}
             else if(i==1){
                 GenericMediaHistory.ensureConnected(this);WatchNextHistory.refresh();
@@ -540,7 +531,7 @@ public class MainActivity extends Activity {
         boolean structureChanged=migrateInputAliases(ports),labelsChanged=false;
         for(int i=apps.size()-1;i>=0;i--){App a=apps.get(i);if(a.port!=null&&!found.containsKey(a.pkg)){apps.remove(i);appMap.remove(a.pkg);structureChanged=true;if(selected.equals(a.pkg))selected="";}}
         for(InputSources.Port p:ports){App a=appMap.get(p.key());if(a==null){a=new App();a.pkg=p.key();a.name=p.name;a.port=p;a.intent=p.intent;a.color=0xff274453;appMap.put(a.pkg,a);apps.add(a);structureChanged=true;labelsChanged=true;}else{if(!a.name.equals(p.name)||InputSources.compare(a.port,p)!=0){a.name=p.name;labelsChanged=true;}a.port=p;a.intent=p.intent;}}
-        if (controlCenter != null) controlCenter.refresh(ControlCenter.Section.INPUTS);
+        if (controlCenter != null) controlCenter.refresh(ControlCenter.Section.NETWORK);
         if(structureChanged||labelsChanged){Collections.sort(apps,new Comparator<App>(){public int compare(App a,App b){return a.name.compareToIgnoreCase(b.name);}});render();return;}
         for(ArrayList<View> row:focusRows)for(View v:row)if(v instanceof Tile&&((Tile)v).app.port!=null){Tile t=(Tile)v;t.setContentDescription(t.app.name+"，"+inputStatus(t.app.port));t.invalidate();}
         View focused=getCurrentFocus();if(focused instanceof Tile&&((Tile)focused).app.port!=null)updateSelection(focused);
@@ -713,6 +704,10 @@ public class MainActivity extends Activity {
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(e.getKeyCode()==KeyEvent.KEYCODE_MENU&&prefs!=null&&!manage&&moving.isEmpty()){
+            if(e.getAction()==KeyEvent.ACTION_UP&&!e.isCanceled())showSettings();
+            return true;
+        }
         int code=e.getKeyCode();boolean arrow=code==19||code==20||code==21||code==22;if(arrow&&e.getAction()==KeyEvent.ACTION_DOWN){View focused=getCurrentFocus();if(!moving.isEmpty()&&focused instanceof Tile){moveApp((Tile)focused,code);return true;}
             for(int r=0;r<focusRows.size();r++){ArrayList<View> row=focusRows.get(r);int i=row.indexOf(focused);if(i<0)continue;int nr=r,ni=i;if(code==21)ni--;else if(code==22)ni++;else if(code==19)nr--;else nr++;if(nr!=r&&nr==1&&focusRows.size()>1&&focusRows.get(1).contains(slideLink)&&slideLink.getVisibility()!=View.VISIBLE)nr+=code==19?-1:1;if(nr>=0&&nr<focusRows.size()){ArrayList<View> next=focusRows.get(nr);if(nr!=r)ni=Math.min(ni,next.size()-1);if(ni>=0&&ni<next.size()){
                 // Reuse the focus animation within the row's existing visibility inset.
@@ -773,18 +768,11 @@ public class MainActivity extends Activity {
         final Integer savedFocus=settingsFocus.get(page);
         if(sheet!=null)sheet.dismiss();sheet=new Dialog(this);final Dialog current=sheet;LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPaddingRelative(dp(28),dp(34),dp(28),dp(24));GradientDrawable panelBackground=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff253a46,0xff101e2b});panelBackground.setStroke(dp(1),0x335d818e);box.setBackground(panelBackground);TextView heading=text(title,25,WHITE);heading.setTag("settings-title");heading.setTypeface(Typeface.create("sans-serif-medium",0));box.addView(heading);
         TextView sub=text(subtitle,13,MUTED);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(10);sp.bottomMargin=dp(24);
-        if(scrollInfo){ScrollView information=new ScrollView(this);information.setFocusable(true);information.setVerticalScrollBarEnabled(true);information.addView(sub);sub.measure(View.MeasureSpec.makeMeasureSpec(dp(page.isEmpty()?309:364),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));int available=root==null?dp(720):root.getHeight();sp.height=Math.min(sub.getMeasuredHeight(),Math.max(dp(80),Math.min(dp(280),Math.round(available*.38f))));box.addView(information,sp);}else box.addView(sub,sp);
+        if(!subtitle.isEmpty()&&scrollInfo){ScrollView information=new ScrollView(this);information.setFocusable(false);information.setVerticalScrollBarEnabled(true);information.addView(sub);sub.measure(View.MeasureSpec.makeMeasureSpec(dp(page.isEmpty()?309:364),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));int available=root==null?dp(720):root.getHeight();sp.height=Math.min(sub.getMeasuredHeight(),Math.max(dp(80),Math.min(dp(280),Math.round(available*.38f))));information.setFocusable(sub.getMeasuredHeight()>sp.height);box.addView(information,sp);}else if(!subtitle.isEmpty())box.addView(sub,sp);
         ScrollView list=new ScrollView(this);list.setVerticalScrollBarEnabled(false);LinearLayout options=new LinearLayout(this);options.setOrientation(LinearLayout.VERTICAL);list.addView(options);box.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         for (int i = 0; i < choices.length; i++) {
             final int index = i;
-            boolean group = page.equals("settings");
-            String label = group ? choices[i] + "\n" + settingsGroupSummary(i) : choices[i];
-            TextView button = text(label, 16, WHITE);
-            UiIcon icon = group ? new UiIcon(SETTINGS_ICONS[i], dp(23), 0xffa6e3d9, false) : null;
-            if (icon != null) {
-                button.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
-                button.setCompoundDrawablePadding(dp(12));
-            }
+            TextView button = text(choices[i], 16, WHITE);
             button.setPaddingRelative(dp(16), dp(15), dp(16), dp(15));
             button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             button.setFocusableInTouchMode(true);
@@ -797,7 +785,7 @@ public class MainActivity extends Activity {
             button.setOnFocusChangeListener((v, focused) -> {
                 button.setBackground(panelButton(focused));
                 button.setTextColor(focused ? 0xff142034 : WHITE);
-                if (icon != null) icon.setColor(focused ? 0xff142034 : 0xffa6e3d9);
+
                 if (focused && !page.isEmpty()) settingsFocus.put(page, index);
             });
             button.setOnClickListener(v -> {
@@ -861,17 +849,17 @@ public class MainActivity extends Activity {
         });
     }
 
-    void showControlCenter() { showControlCenter(null, null); }
+    void showControlCenter() { showControlCenter(ControlCenter.Section.HOME, false); }
 
     private void showControlCenter(ControlCenter.Section destination) {
-        showControlCenter(destination, null);
+        showControlCenter(destination, false);
     }
 
-    private void resumeControlCenter() { showControlCenter(null, controlBack); }
+    private void resumeControlCenter() { showControlCenter(null, false); }
 
-    private void showControlCenter(ControlCenter.Section destination, Runnable back) {
+    private void showControlCenter(ControlCenter.Section destination, boolean restore) {
         settingsOpen = true;
-        controlBack = back;
+
         if (sheet != null && sheet != controlCenter) sheet.dismiss();
         ControlCenter current = getControlCenter();
         current.setOnDismissListener(dialog -> {
@@ -885,57 +873,102 @@ public class MainActivity extends Activity {
             }
         });
         current.setOnCancelListener(dialog -> {
-            controlBack = null;
-            if (back != null && !isFinishing()) back.run();
-            else settingsOpen = false;
+            settingsOpen = false;
         });
         Window window = current.getWindow();
         if (window != null) window.setWindowAnimations(isLowRamDevice() ? 0 : R.style.SettingsFade);
         sheet = current;
+        if(restore){current.returnTo(destination);return;}
         current.present(destination == null ? current.position() : new ControlCenter.Position(destination, null));
     }
 
+    private ControlCenter.Item link(String key,String title,UiIcon.Glyph icon,Runnable run){
+        return new ControlCenter.Item(key,title,null,icon,null,true,run);
+    }
+    private ControlCenter.Item toggle(String key,String title,UiIcon.Glyph icon,boolean value,Runnable run){
+        return new ControlCenter.Item(key,title,null,icon,value,false,run);
+    }
+    private void changedSetting(){
+        render();
+        if(controlCenter!=null&&controlCenter.isShowing())controlCenter.refresh();
+    }
+    private void playbackChanged(){
+        GenericMediaHistory.ensureConnected(this);
+        if(history.enabled())WatchNextHistory.refresh();
+        changedSetting();
+    }
+    private void desktopOptions(){
+        settingsPanel("desktop-options","桌面启动方式","当前默认桌面 · "+(SystemEntrypoints.defaultHome(this)?"静幕":"其他桌面"),new String[]{
+            "选择默认桌面","Home 键设置","打开其他桌面"
+        },i->{if(i==0){settingsReturn=this::desktopOptions;chooseDefaultHome();}
+            else if(i==1)showHomeKeyFix();else openOriginal();},this::showSystemSettings);
+    }
     ControlCenter.Page controlPage(ControlCenter.Section section) {
         ArrayList<ControlCenter.Item> items = new ArrayList<>();
-        String status;
+        String status="";
         switch (section) {
             case HOME:
-                status = "";
-                items.add(new ControlCenter.Item("split", getString(R.string.home_split_rows), null,
-                        UiIcon.Glyph.LAYOUT, prefs.getBoolean("home_split_rows", false), false,
-                        () -> toggleHomeLayout("home_split_rows", false)));
-                items.add(new ControlCenter.Item("favorites", getString(R.string.home_show_favorites), null,
-                        UiIcon.Glyph.APPS, prefs.getBoolean("home_show_favorites", true), false,
-                        () -> toggleHomeLayout("home_show_favorites", true)));
-                items.add(new ControlCenter.Item("playback", getString(R.string.home_show_playback), null,
-                        UiIcon.Glyph.PLAYBACK, history.enabled(), false, () -> {
-                            history.enabled(!history.enabled());
-                            refreshHomeLayout();
-                        }));
-                items.add(new ControlCenter.Item("inputs", getString(R.string.home_show_inputs), null,
-                        UiIcon.Glyph.INPUT, prefs.getBoolean("home_show_inputs", true), false,
-                        () -> toggleHomeLayout("home_show_inputs", true)));
-                items.add(new ControlCenter.Item("4k",getString(R.string.home_4k),getString(highResolutionAvailable()?R.string.home_4k_detail:R.string.home_4k_unavailable),
-                        UiIcon.Glyph.PICTURE,prefs.getBoolean("home_4k",false),false,this::toggleHighResolution));
-                items.add(new ControlCenter.Item("appearance", getString(R.string.settings_appearance), null,
-                        UiIcon.Glyph.PICTURE, null, true, () -> {
-                            appearanceFromControl = true;
-                            showAppearance();
-                        }));
+                items.add(link("organize",getString(R.string.pref_arrange),UiIcon.Glyph.APPS,()->{
+                    controlCenter.dismiss();manage=true;selected="";render();
+                }));
+                items.add(link("groups",getString(R.string.pref_groups),UiIcon.Glyph.LAYOUT,this::showGroups));
+                items.add(toggle("split",getString(R.string.pref_split),UiIcon.Glyph.LAYOUT,
+                    prefs.getBoolean("home_split_rows",false),()->toggleHomeLayout("home_split_rows",false)));
+                items.add(toggle("favorites",getString(R.string.pref_favorites),UiIcon.Glyph.APPS,
+                    prefs.getBoolean("home_show_favorites",true),()->toggleHomeLayout("home_show_favorites",true)));
+                items.add(toggle("inputs",getString(R.string.pref_inputs),UiIcon.Glyph.INPUT,
+                    prefs.getBoolean("home_show_inputs",true),()->toggleHomeLayout("home_show_inputs",true)));
+                items.add(toggle("banners",getString(R.string.pref_banners),UiIcon.Glyph.TV,
+                    prefs.getBoolean("banners",true),()->toggleHomeLayout("banners",true)));
+                break;
+            case WALLPAPER:
+                String kind=wallpapers.kind();
+                int mode=prefs.getInt("slide_mode",0);
+                String current=mode==2&&!slides.channelSupport()?getString(R.string.pref_original):mode==2?getString(R.string.pref_poster):mode!=0?getString(R.string.pref_album):kind.equals("video")?getString(R.string.pref_video):kind.equals("image")?getString(R.string.pref_pic):kind.equals("theme")?getString(R.string.pref_theme):getString(R.string.pref_builtin);
+                status=getString(R.string.pref_current)+current;
+                items.add(link("wallpaper",getString(R.string.pref_choose),UiIcon.Glyph.PICTURE,this::chooseWallpaper));
+                items.add(link("colors",getString(R.string.pref_theme),UiIcon.Glyph.LAYOUT,this::chooseTheme));
+                items.add(link("slides",slides.channelSupport()?getString(R.string.pref_slides):getString(R.string.pref_local),UiIcon.Glyph.REFRESH,slides::menu));
+                items.add(new ControlCenter.Item("shade",getString(R.string.pref_shade)+prefs.getInt("shade",0)+"%",null,
+                    UiIcon.Glyph.SUN,null,false,()->{
+                        prefs.edit().putInt("shade",(prefs.getInt("shade",0)+10)%90).apply();changedSetting();
+                    }));
+                if(mode==0&&!kind.equals("video")&&!kind.equals("theme"))
+                    items.add(toggle("motion",getString(R.string.pref_motion),UiIcon.Glyph.PICTURE,prefs.getBoolean("wallpaper_motion",true),
+                        ()->{prefs.edit().putBoolean("wallpaper_motion",!prefs.getBoolean("wallpaper_motion",true)).apply();changedSetting();}));
+                break;
+            case PLAYBACK:
+                status=history.enabled()?getString(R.string.pref_count):getString(R.string.pref_paused);
+                items.add(toggle("record",getString(R.string.pref_record),UiIcon.Glyph.PLAYBACK,history.enabled(),
+                    ()->{history.enabled(!history.enabled());playbackChanged();}));
+                if(history.enabled()){
+                    items.add(toggle("detect",getString(R.string.pref_detect),UiIcon.Glyph.TV,history.genericEnabled(),
+                        ()->{history.genericEnabled(!history.genericEnabled());playbackChanged();}));
+                    if(history.genericEnabled()&&!GenericMediaHistory.permission(this))
+                        items.add(link("grant",getString(R.string.pref_grant),UiIcon.Glyph.LINK,()->showMediaPermission(this::showContentSettings)));
+                    items.add(link("apps",getString(R.string.pref_apps),UiIcon.Glyph.APPS,()->showMediaApps(this::showContentSettings)));
+                }
+                items.add(link("tools",getString(R.string.pref_tools),UiIcon.Glyph.SETTINGS,this::playbackTools));
+                break;
+            case WEATHER:
+                WeatherRepository.Data data=weather.data();
+                status=weather.enabled()&&data!=null?data.place.name+"  ·  "+weather.degrees(data.temperature):"";
+                items.add(toggle("weather",getString(R.string.pref_weather),UiIcon.Glyph.CLOUD,weather.enabled(),()->{
+                    if(!weather.consented()){weatherConsent();return;}
+                    weather.enable(!weather.enabled());changedSetting();
+                }));
+                if(weather.enabled()){
+                    items.add(link("city",getString(R.string.pref_city),UiIcon.Glyph.LAYOUT,()->{controlCenter.dismiss();searchWeatherCity();}));
+                    items.add(link("forecast",getString(R.string.pref_forecast),UiIcon.Glyph.SUN,this::showWeather));
+                    items.add(new ControlCenter.Item("unit",getString(R.string.pref_unit)+weather.unitLabel(),null,UiIcon.Glyph.SUN,null,false,
+                        ()->{weather.fahrenheit(!weather.fahrenheit());changedSetting();}));
+                }
+                items.add(link("terms",getString(R.string.pref_terms),UiIcon.Glyph.LINK,this::weatherServiceInfo));
                 break;
             case NETWORK:
-                status = getString(networkStatus.label);
-                Intent network = SystemEntrypoints.first(this, new Intent(Settings.ACTION_WIRELESS_SETTINGS),
-                        new Intent(Settings.ACTION_WIFI_SETTINGS));
-                if (network == null) {
-                    status += "\n" + getString(R.string.control_network_unavailable);
-                } else {
-                    String title = getString(R.string.control_open_network_settings);
-                    items.add(new ControlCenter.Item("network-settings", title, null, networkStatus.glyph,
-                            null, true, () -> launchFromControl(network, title, true)));
-                }
-                break;
-            case INPUTS:
+                status=getString(networkStatus.label);
+                Intent network=SystemEntrypoints.first(this,new Intent(Settings.ACTION_WIRELESS_SETTINGS),new Intent(Settings.ACTION_WIFI_SETTINGS));
+                if(network!=null)items.add(link("network-settings",getString(R.string.pref_network),networkStatus.glyph,()->launchFromControl(network,getString(R.string.pref_network),true)));
                 Group inputs = findGroup("inputs");
                 if (inputs != null) for (App app : groupApps(inputs, false)) {
                     InputSources.Port port = app.port;
@@ -948,7 +981,7 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
-                status = items.isEmpty() ? getString(R.string.control_no_inputs) : "";
+
                 items.add(new ControlCenter.Item("refresh-inputs", getString(R.string.control_refresh_inputs), null,
                         UiIcon.Glyph.REFRESH, null, false, () -> {
                             refreshInputs();
@@ -961,20 +994,18 @@ public class MainActivity extends Activity {
                             null, true, () -> launchFromControl(inputSettings, title, true)));
                 }
                 break;
-            default:
-                status = "";
-                items.add(new ControlCenter.Item("desktop-settings", getString(R.string.toolbar_home_settings),
-                        getString(R.string.control_desktop_settings_hint), UiIcon.Glyph.CONTROLS,
-                        null, true, this::showSettings));
-                Intent tv = SystemEntrypoints.settings(this);
-                if (tv != null) {
-                    String title = getString(R.string.toolbar_tv_settings);
-                    items.add(new ControlCenter.Item("tv-settings", title, null, UiIcon.Glyph.TV,
-                            null, true, () -> launchFromControl(tv, title, true)));
-                }
+            case SETTINGS:
+                Intent tv=SystemEntrypoints.settings(this);
+                if(tv!=null)items.add(link("tv-settings",getString(R.string.pref_tv),UiIcon.Glyph.TV,()->launchFromControl(tv,getString(R.string.pref_tv),true)));
+                items.add(link("defaults",getString(R.string.pref_defaults),UiIcon.Glyph.LAYOUT,this::desktopOptions));
+                items.add(link("backup",getString(R.string.pref_backup),UiIcon.Glyph.REFRESH,this::backupMenu));
+                if(highResolutionAvailable()||prefs.getBoolean("home_4k",false))
+                    items.add(toggle("4k",getString(R.string.pref_4k),UiIcon.Glyph.PICTURE,prefs.getBoolean("home_4k",false),this::toggleHighResolution));
+                items.add(link("compatibility",getString(R.string.pref_device),UiIcon.Glyph.SETTINGS,this::showCompatibility));
+                items.add(link("help",getString(R.string.pref_help),UiIcon.Glyph.LINK,this::showSetup));
                 break;
         }
-        return new ControlCenter.Page(status, items);
+        return new ControlCenter.Page(status,items);
     }
 
     private void addControlInput(List<ControlCenter.Item> items, InputSources.Port port, String title, String status) {
@@ -1049,19 +1080,16 @@ public class MainActivity extends Activity {
 
     private void refreshHomeLayout() {
         render();
-        if (controlCenter != null) controlCenter.refresh(ControlCenter.Section.HOME);
+        if (controlCenter != null && controlCenter.isShowing()) controlCenter.refresh();
     }
-    String settingsGroupSummary(int index){switch(index){case 0:return getString(R.string.control_appearance_summary);case 1:return getString(R.string.control_apps_summary);case 2:return getString(history.enabled()?R.string.control_playback_on:R.string.control_playback_off);case 3:return getString(weather.enabled()?R.string.control_weather_on:R.string.control_weather_off);case 4:return getString(R.string.control_system_summary);default:return getString(R.string.control_layout_summary);}}
-
-    void showSettings(){
-        settingsPanel("settings",getString(R.string.toolbar_home_settings),getString(R.string.settings_summary),new String[]{getString(R.string.settings_appearance),getString(R.string.settings_apps),getString(R.string.settings_playback),getString(R.string.weather_title),getString(R.string.settings_system),getString(R.string.settings_home_layout)},i->{
-            if(i==0){appearanceFromControl=false;showAppearance();}else if(i==1)showAppSettings();else if(i==2)showContentSettings();else if(i==3)showWeatherSettings();else if(i==4)showSystemSettings();else showHomeLayout(this::showSettings);
-        },this::showControlCenter);
+    private void returnToSettings(ControlCenter.Section tab){
+        showControlCenter(tab,true);
     }
-    void showHomeLayout(Runnable back){
-        showControlCenter(ControlCenter.Section.HOME, back);
-    }
-    void showAppSettings(){settingsPanel("apps",getString(R.string.settings_apps),getString(R.string.settings_apps_hint),new String[]{getString(R.string.settings_organize),getString(R.string.settings_categories)},i->{if(i==0){manage=true;selected="";render();}else showGroups();},this::showSettings);}
+    void showSettings(){showControlCenter();}
+    void showAppSettings(){returnToSettings(ControlCenter.Section.HOME);}
+    void showAppearance(){returnToSettings(ControlCenter.Section.WALLPAPER);}
+    void showWeatherSettings(){returnToSettings(ControlCenter.Section.WEATHER);}
+    void showSystemSettings(){returnToSettings(ControlCenter.Section.SETTINGS);}
     void backupMenu(){
         settingsPanel("backup","备份与恢复","选好文件后，可在系统文件选择器里选择 U 盘。配置包含布局、分类、收藏、天气城市和自定义规则。历史记录和背景原文件需单独选择。",new String[]{
             "导出配置（不含历史）","恢复配置或规则","仅导出自定义规则","导出配置和播放历史","另存当前背景文件","重置主页布局"
@@ -1127,26 +1155,24 @@ public class MainActivity extends Activity {
         if(isDestroyed()||isFinishing())return;
         Toast.makeText(this,ok?"文件已保存":"操作失败，请检查文件格式、可用空间和读写权限",Toast.LENGTH_LONG).show();backupMenu();
     }
-    void showSystemSettings(){
-        settingsPanel("system",getString(R.string.settings_system),getString(R.string.settings_system_hint),new String[]{getString(R.string.toolbar_tv_settings),getString(R.string.settings_default_home),getString(R.string.settings_home_key),getString(R.string.settings_other_home),getString(R.string.settings_help),getString(R.string.settings_compatibility),"备份与恢复"},i->{
-            if(i==0){settingsReturn=this::showSystemSettings;openSettings();}else if(i==1){settingsReturn=this::showSystemSettings;chooseDefaultHome();}else if(i==2)showHomeKeyFix();else if(i==3)openOriginal();else if(i==4)showSetup();else if(i==5)showCompatibility();else backupMenu();
-        },this::showSettings);
-    }
-    void showAppearance(){
-        settingsPanel("appearance",getString(R.string.settings_appearance),getString(R.string.appearance_hint),new String[]{getString(R.string.appearance_builtin),getString(R.string.appearance_custom),settingState(getString(R.string.appearance_motion),prefs.getBoolean("wallpaper_motion",true)),getString(R.string.appearance_colors),settingState(getString(R.string.appearance_banners),prefs.getBoolean("banners",true)),"背景轮播与亮度"},i->{
-            if(i==5){slides.menu();return;}
-            if(i==1){chooseWallpaper();return;}if(i==3){chooseTheme();return;}
-            if(i==0)prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind","builtin").apply();else if(i==2)prefs.edit().putBoolean("wallpaper_motion",!prefs.getBoolean("wallpaper_motion",true)).apply();else prefs.edit().putBoolean("banners",!prefs.getBoolean("banners",true)).apply();render();showAppearance();
-        },appearanceFromControl?this::resumeControlCenter:this::showSettings);
-    }
     void chooseTheme(){settingsPanel("theme",getString(R.string.appearance_colors),getString(R.string.appearance_colors_hint),new String[]{getString(R.string.theme_ocean),getString(R.string.theme_dusk),getString(R.string.theme_graphite),getString(R.string.theme_forest)},i->{theme=i;prefs.edit().putInt("theme",theme).putInt("slide_mode",0).putString("wallpaper_kind","theme").apply();render();chooseTheme();},this::showAppearance);}
-    void chooseWallpaper(){settingsPanel("wallpaper",getString(R.string.appearance_custom),getString(R.string.wallpaper_import_hint),new String[]{getString(R.string.wallpaper_picker),getString(R.string.wallpaper_legacy),getString(R.string.wallpaper_saved,wallpapers.librarySummary()),getString(R.string.appearance_builtin)},i->{if(i==0){pickDocument();return;}if(i==1){if(checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},902);else browseRoots();}else if(i==2)browseFolder(wallpapers.library(),wallpapers.library());else{prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind","builtin").apply();render();chooseWallpaper();}},this::showAppearance);}
-    void showWeatherSettings(){
-        settingsPanel("weather-settings",getString(R.string.weather_title),getString(R.string.weather_settings_hint),new String[]{settingState(getString(R.string.weather_show),weather.enabled()),getString(R.string.weather_city_forecast),getString(R.string.temperature_unit)+" · "+weather.unitLabel(),getString(R.string.weather_terms)},i->{
-            if(i==0){if(!weather.consented()){weatherConsent();return;}weather.enable(!weather.enabled());render();showWeatherSettings();}
-            else if(i==1){if(!weather.consented())weatherConsent();else showWeather();}
-            else if(i==2){weather.fahrenheit(!weather.fahrenheit());showWeatherSettings();}else weatherServiceInfo();
-        },this::showSettings);
+    void chooseWallpaper(){
+        ArrayList<String> rows=new ArrayList<>();
+        rows.add("浏览电视和 U 盘");rows.add(getString(R.string.wallpaper_saved,wallpapers.librarySummary()));
+        rows.add("恢复内置风景");
+        for(String action:new String[]{Intent.ACTION_OPEN_DOCUMENT,Intent.ACTION_GET_CONTENT}){
+            Intent pick=new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            if(pick.resolveActivity(getPackageManager())!=null){rows.add(getString(R.string.wallpaper_picker));break;}
+        }
+        settingsPanel("wallpaper","更换壁纸","选择图片或视频后会立即应用，并保存到电视。",rows.toArray(new String[0]),i->{
+            if(i==0){
+                if(checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},902);
+                else browseRoots();
+            }else if(i==1)browseFolder(wallpapers.library(),wallpapers.library());
+            else if(i==2){prefs.edit().putInt("slide_mode",0).putString("wallpaper_kind","builtin").apply();render();showAppearance();}
+            else pickDocument();
+        },this::showAppearance);
     }
     void pickDocument(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivityForResult(i,903);}catch(Exception first){try{Intent fallback=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(fallback,903);}catch(Exception second){Toast.makeText(this,"系统没有文件选择器，可使用 U 盘 / 旧系统文件浏览",Toast.LENGTH_LONG).show();chooseWallpaper();}}}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==930){slides.tree(result==RESULT_OK&&data!=null?data.getData():null);return;}if(request>=920&&request<=924){finishBackup(request,result,data);return;}if((request==903||request==904)&&(result!=RESULT_OK||data==null||data.getData()==null)){if(settingsOpen){if(request==903)chooseWallpaper();else showPlaybackRules();}return;}if(request==904&&result==RESULT_OK&&data!=null&&data.getData()!=null){importPlaybackRule(data.getData());return;}if(request==903&&result==RESULT_OK&&data!=null&&data.getData()!=null){ProgressDialog progress=new ProgressDialog(this);progress.setTitle("正在导入背景");progress.setMessage("正在复制选定文件…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->wallpapers.cancelImport());progress.show();wallpapers.importDocument(data.getData(),(ok,video)->{if(progress.isShowing())progress.dismiss();if(!isFinishing())Toast.makeText(this,ok?"已应用背景":"导入失败；请检查格式、容量、存储空间或文件提供器",Toast.LENGTH_LONG).show();if(!isFinishing()){if(ok)render();if(settingsOpen)chooseWallpaper();}});}}
@@ -1207,7 +1233,7 @@ public class MainActivity extends Activity {
         DeviceCapability media=GenericMediaHistory.capability(this),video=wallpapers.videoCapability();
         DeviceCapability homeSettings=SystemEntrypoints.capability(this,"home_settings","系统未提供默认桌面设置入口",SystemEntrypoints.homeSettings(this));
         DeviceCapability notificationSettings=SystemEntrypoints.capability(this,"notification_settings","系统未提供通知访问设置入口",SystemEntrypoints.notificationAccessSettings(this));
-        String detail="静幕 "+version+" · Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL+(lowRam?" · 低内存设备":"")+"\n应用窗口："+windowWidth+" × "+windowHeight+" px\n"+capabilityLine("当前 HOME",home)+"\n"+capabilityLine("输入源",inputs)+"\n"+capabilityLine("媒体识别",media)+"\n"+capabilityLine("视频背景",video)+"\n"+capabilityLine("默认桌面设置",homeSettings)+"\n"+capabilityLine("通知访问设置",notificationSettings)+"\nHome 键修复："+(prefs.getBoolean("home_key_fix",false)?(homeKeyServiceEnabled()?(HomeKeyService.connected?"服务已连接":"服务已启用，等待连接"):"已申请，服务未启用"):"未开启，可选")+"\n\n多厂商实机验证仍在进行。HOME 路由、输入源、解码器和续播能力取决于设备及应用。";
+        String detail="静幕 "+version+" · Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL+(lowRam?" · 低内存设备":"")+"\n应用窗口："+windowWidth+" × "+windowHeight+" px\n"+capabilityLine("当前 HOME",home)+"\n"+capabilityLine("输入源",inputs)+"\n"+capabilityLine("媒体识别",media)+"\n"+capabilityLine("视频背景",video)+"\n节目海报轮播 · "+(slides.channelSupport()?"系统提供节目表，内容取决于视频应用":"系统未提供兼容的电视节目表，可使用本地图片轮播")+"\n"+capabilityLine("默认桌面设置",homeSettings)+"\n"+capabilityLine("通知访问设置",notificationSettings)+"\nHome 键修复："+(prefs.getBoolean("home_key_fix",false)?(homeKeyServiceEnabled()?(HomeKeyService.connected?"服务已连接":"服务已启用，等待连接"):"已申请，服务未启用"):"未开启，可选")+"\n\n多厂商实机验证仍在进行。HOME 路由、输入源、解码器和续播能力取决于设备及应用。";
         settingsPanel("compatibility",getString(R.string.settings_compatibility),detail,new String[]{getString(R.string.settings_help),getString(R.string.back)},i->{if(i==0)showSetup();else showSystemSettings();},this::showSystemSettings);
     }
     String capabilityLine(String label,DeviceCapability capability){String state=capability.state==DeviceCapability.State.AVAILABLE?getString(R.string.capability_available):capability.state==DeviceCapability.State.OPTIONAL?getString(R.string.capability_optional):capability.state==DeviceCapability.State.WAITING?getString(R.string.capability_waiting):capability.state==DeviceCapability.State.UNSUPPORTED?getString(R.string.capability_unsupported):getString(R.string.capability_inactive);return label+"："+state+" · "+capability.reason;}

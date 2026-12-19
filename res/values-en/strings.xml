@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QuietTV</string>
-    <string name="control_center">Control center</string>
-    <string name="control_network">Network</string>
-    <string name="control_settings">Settings</string>
+    <string name="control_center">QuietTV settings</string>
+    <string name="control_network">Connections</string>
+    <string name="control_settings">System</string>
     <string name="network_wifi">Wi-Fi connected</string>
     <string name="network_ethernet">Ethernet connected</string>
     <string name="control_connected">Network connected</string>
@@ -18,8 +18,8 @@
     <string name="control_no_inputs">No available inputs detected</string>
     <string name="control_network_unavailable">No network settings screen is available</string>
     <string name="control_open_network_settings">Open network settings</string>
-    <string name="control_navigation">Up/down choose a section · Left/right switch columns</string>
-    <string name="control_action_navigation">OK selects · Left/right switch columns</string>
+    <string name="control_navigation">Up/down categories · Right to edit · Back to close</string>
+    <string name="control_action_navigation">OK to edit · Left for categories · Back to close</string>
     <string name="control_appearance_summary">Background and card appearance</string>
     <string name="control_apps_summary">Organize apps and categories</string>
     <string name="control_playback_on">Continue watching is on</string>
@@ -28,7 +28,7 @@
     <string name="control_weather_off">Weather is off</string>
     <string name="control_system_summary">Default home and system shortcuts</string>
     <string name="control_layout_summary">Separate rows and visible sections</string>
-    <string name="settings_home_layout">Home layout</string>
+    <string name="settings_home_layout">Home &amp; apps</string>
     <string name="home_split_rows">Separate rows</string>
     <string name="home_show_favorites">Show favorite apps</string>
     <string name="home_show_playback">Show continue playing</string>
@@ -172,7 +172,7 @@
     <string name="settings_summary">Changes are saved automatically. Press Back to return.</string>
     <string name="settings_close_hint">Back to close</string>
     <string name="settings_back_hint">Back to previous page</string>
-    <string name="settings_appearance">Background &amp; appearance</string>
+    <string name="settings_appearance">Wallpaper</string>
     <string name="settings_apps">Apps &amp; categories</string>
     <string name="settings_playback">Continue playing</string>
     <string name="settings_system">System &amp; Home</string>
@@ -223,4 +223,42 @@
     <string name="categories_hint">Select a category to change its name, layout or order.</string>
     <string name="category_hint">Changes are saved automatically and affect desktop categories only.</string>
     <string name="settings_done">Done</string>
+    <string name="pref_arrange">"Organize apps"</string>
+    <string name="pref_groups">"Manage categories"</string>
+    <string name="pref_split">"Separate favorites and playback"</string>
+    <string name="pref_favorites">"Show favorites"</string>
+    <string name="pref_inputs">"Show inputs"</string>
+    <string name="pref_banners">"Use app banners"</string>
+    <string name="pref_original">"Original wallpaper"</string>
+    <string name="pref_poster">"Program posters"</string>
+    <string name="pref_album">"Slideshow"</string>
+    <string name="pref_video">"Video"</string>
+    <string name="pref_pic">"Local photo"</string>
+    <string name="pref_theme">"Gradient colors"</string>
+    <string name="pref_builtin">"Built-in landscape"</string>
+    <string name="pref_current">"Current wallpaper · "</string>
+    <string name="pref_choose">"Change photo or video"</string>
+    <string name="pref_slides">"Slideshow"</string>
+    <string name="pref_local">"Local photo slideshow"</string>
+    <string name="pref_shade">"Dimming  ·  "</string>
+    <string name="pref_motion">"Slow photo motion"</string>
+    <string name="pref_count">"Up to 8 recent items"</string>
+    <string name="pref_paused">"Paused. Existing history is kept."</string>
+    <string name="pref_record">"Save and show recent playback"</string>
+    <string name="pref_detect">"Detect media playback"</string>
+    <string name="pref_grant">"Allow playback access"</string>
+    <string name="pref_apps">"Choose apps"</string>
+    <string name="pref_tools">"Rules, artwork and history"</string>
+    <string name="pref_weather">"Show weather"</string>
+    <string name="pref_city">"Choose city"</string>
+    <string name="pref_forecast">"View forecast"</string>
+    <string name="pref_unit">"Temperature unit  ·  "</string>
+    <string name="pref_terms">"Sources and terms"</string>
+    <string name="pref_network">"Network settings"</string>
+    <string name="pref_tv">"TV settings"</string>
+    <string name="pref_defaults">"Default launcher and Home key"</string>
+    <string name="pref_backup">"Backup and restore"</string>
+    <string name="pref_4k">"4K home screen"</string>
+    <string name="pref_device">"Device compatibility"</string>
+    <string name="pref_help">"Help"</string>
 </resources>

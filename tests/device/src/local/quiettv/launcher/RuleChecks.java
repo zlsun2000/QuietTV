@@ -40,8 +40,15 @@ public final class RuleChecks extends Instrumentation {
         check(registry.parse(network.toString()).json.has("artwork"),"signed source may declare a public artwork field");
         network.getJSONObject("artwork").put("key","accountToken");
         rejects(()->registry.parse(network.toString()),"sensitive fields cannot be artwork");
+        // DisplayChecks can leave a synthetic grid with no favorites. Use a complete
+        // layout for the portable document, regardless of instrumentation order.
+        String gridOnly="[{\"id\":\"all\",\"title\":\"Grid\"}]";
+        rejects(()->PortableBackup.checkLayout(new JSONObject().put("groups",PortableBackup.item("string",gridOnly))),
+                "incomplete group list is rejected");
+        String complete="[{\"id\":\"favorites\",\"title\":\"Favorites\"},{\"id\":\"all\",\"title\":\"Grid\"}]";
+        c.getSharedPreferences("home",0).edit().putString("groups",complete).commit();
         JSONObject portable=PortableBackup.snapshot(c,PortableBackup.SAVE);
-        check(!portable.has("history")&&!portable.getJSONObject("layout").has("rule_images"),"portable portable defaults to no history or permissions");
+        check(!portable.has("history")&&!portable.getJSONObject("layout").has("rule_images"),"portable backup defaults to no history or permissions");
         PortableBackup.checkLayout(portable.getJSONObject("layout"));
         rejects(()->PortableBackup.checkLayout(new JSONObject().put("home_key_fix",PortableBackup.item("boolean",true))),"portable may not enable system shortcuts");
         rejects(()->PortableBackup.checkLayout(new JSONObject().put("theme",PortableBackup.item("int",99))),"invalid theme is rejected");
