@@ -24,7 +24,15 @@ public final class WallpaperChecks extends Instrumentation {
         final Object[] original=new Object[2];main(()->{original[0]=field(activity,"root");original[1]=field(wallpaper,"layer");});
         getTargetContext().startActivity(new Intent().setComponent(new ComponentName("local.quiettv.checks","local.quiettv.checks.WallpaperAwayActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         check(await(()->!(Boolean)field(activity,"foreground")&&!(Boolean)field(wallpaper,"active")),label+" actually leaves the foreground");
-        main(()->{activity.onTrimMemory(level);check(field(wallpaper,"cached")==null,label+" releases the hidden image cache");});
+        main(()->{
+            activity.onTrimMemory(level);
+            Bitmap retained=(Bitmap)field(wallpaper,"cached");
+            if(wallpaper.kind().equals("video") && !(Boolean)field(wallpaper,"videoFailed")){
+                check(imageReady() && retained.getWidth()<=480 && retained.getHeight()<=270
+                        && ((String)field(wallpaper,"cachedKey")).startsWith("video|"),
+                        label+" retains only a small frame of the selected video");
+            }else check(retained==null,label+" releases the hidden image cache");
+        });
         getTargetContext().startActivity(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         check(await(()->(Boolean)field(activity,"foreground")&&(Boolean)field(wallpaper,"active")),label+" resumes the same Activity");
         if(!wallpaper.kind().equals("theme"))check(await(this::imageReady),label+" restores the selected image after memory trim");
@@ -51,6 +59,17 @@ public final class WallpaperChecks extends Instrumentation {
         final int[] oldFallbacks={0};final Object[] noCompletion={null};main(()->{oldFallbacks[0]=(Integer)field(wallpaper,"videoEndFallbacks");noCompletion[0]=field(wallpaper,"player");((android.media.MediaPlayer)noCompletion[0]).setOnCompletionListener(null);});
         check(await(()->(Integer)field(wallpaper,"videoEndFallbacks")>oldFallbacks[0]&&field(wallpaper,"player")!=noCompletion[0]&&wallpaper.videoCapability().isAvailable()),"tail watchdog restarts output when a completion callback is lost");
         main(()->{Object playing=field(wallpaper,"player");((Runnable)field(wallpaper,"videoEndGuard")).run();check(field(wallpaper,"player")==playing,"tail watchdog never cuts a playing round short");wallpaper.pause();((Runnable)field(wallpaper,"videoEndGuard")).run();check(field(wallpaper,"player")==null,"tail watchdog stays inactive while the desktop is paused");wallpaper.resume();});check(await(()->wallpaper.videoCapability().isAvailable()),"explicit looping resumes after pausing");
+        final int[] recoveries={0};
+        main(()->{
+            recoveries[0]=(Integer)field(wallpaper,"videoRecoveries");
+            ((android.media.MediaPlayer)field(wallpaper,"player")).pause();
+            set(wallpaper,"lastVideoFrameAt",SystemClock.uptimeMillis()-16000);
+            ((Runnable)field(wallpaper,"videoFrameGuard")).run();
+            check((Boolean)field(wallpaper,"videoRetryable") && field(wallpaper,"player")==null,
+                    "stalled decoder is released before retry");
+        });
+        check(await(()->(Integer)field(wallpaper,"videoRecoveries")>recoveries[0]
+                && wallpaper.videoCapability().isAvailable()),"replacement decoder emits frames");
         roundTrip(80,"video trim");check(await(()->wallpaper.videoCapability().isAvailable()),"video decoder resumes and produces frames");
         main(()->{home.edit().putString("wallpaper_path",new File(c.getCacheDir(),"missing-video.mp4").getPath()).commit();activity.render();});check(await(()->(Boolean)field(wallpaper,"videoFailed")&&imageReady()),"unavailable video has a visible builtin fallback");roundTrip(20,"failed video trim");check(await(()->(Boolean)field(wallpaper,"videoFailed")&&imageReady()),"failed video fallback is restored on return");
         result.putString("passed",checks+" wallpaper checks");finish(Activity.RESULT_OK,result);
