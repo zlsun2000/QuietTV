@@ -31,6 +31,12 @@ final class WatchNextHistory {
 
     private WatchNextHistory(Context c){context=c.getApplicationContext();artwork=new MediaArtwork(context);context.getSharedPreferences("playback_history",0).registerOnSharedPreferenceChangeListener(choices);}
     static synchronized void start(Context c){if(current==null)current=new WatchNextHistory(c);refresh();}
+    // Main thread only. Re-read eligible rows, never retain remote URLs for retry.
+    static void networkRestored(){
+        if(current==null||current.disposed)return;
+        current.artwork.networkRestored();
+        current.configure();
+    }
     static synchronized void refresh(){if(current!=null)MAIN.post(()->{WatchNextHistory value=current;if(value!=null)value.configure();});}
     static synchronized void stop(){WatchNextHistory value=current;current=null;if(value==null)return;value.disposed=true;value.artwork.dispose();MAIN.removeCallbacks(value.capture);if(value.cancellation!=null)value.cancellation.cancel();value.unregister();value.context.getSharedPreferences("playback_history",0).unregisterOnSharedPreferenceChangeListener(value.choices);}
     private void unregister(){if(registered)try{context.getContentResolver().unregisterContentObserver(observer);}catch(Exception ignored){}registered=false;}

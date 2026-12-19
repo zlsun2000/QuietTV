@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private ControlCenter.Position controlPosition;
     private Runnable controlBack;
     private NetworkStatus networkStatus = NetworkStatus.UNKNOWN;
+    private boolean networkWasOffline;
     private Tool networkButton;
     private boolean networkReceiverRegistered;
     private boolean appearanceFromControl;
@@ -142,7 +143,7 @@ public class MainActivity extends Activity {
             if(!userStorageReady()){showStartup();handler.postDelayed(waitForUnlock,750);return;}
             initHome();
         }
-        confirmHomeKeyReturn(getIntent());WatchNextHistory.refresh();
+        confirmHomeKeyReturn(getIntent());GenericMediaHistory.ensureConnected(this);WatchNextHistory.refresh();
         boolean needsRender=appsDirty||appsUiDirty||root==null;loadApps();wallpapers.resume();weather.start();if(needsRender)render();else refreshHistoryCards();scheduleControlWarmup();handler.removeCallbacks(tick);tick.run();
         if(!prefs.getBoolean("setup_seen",false))handler.post(()->{if(foreground&&sheet==null){prefs.edit().putBoolean("setup_seen",true).apply();showSetup();}});
     }
@@ -198,6 +199,16 @@ public class MainActivity extends Activity {
         if (!foreground) return;
         NetworkStatus current = NetworkStatus.read(this);
         if (current == networkStatus) return;
+        if (current == NetworkStatus.OFFLINE) networkWasOffline = true;
+        else if (networkWasOffline && current != NetworkStatus.UNKNOWN) {
+            networkWasOffline = false;
+            WatchNextHistory.networkRestored();
+            if (covers != null) {
+                covers.retryLocal();
+                for (ArrayList<View> row : focusRows)
+                    for (View tile : row) if (tile instanceof RecentTile) tile.invalidate();
+            }
+        }
         networkStatus = current;
         if (networkButton != null) networkButton.update(getString(current.label), current.glyph);
         if (controlCenter != null) controlCenter.refresh(ControlCenter.Section.NETWORK);
@@ -422,7 +433,18 @@ public class MainActivity extends Activity {
             catch(Exception e){Toast.makeText(this,ruleError(e),Toast.LENGTH_LONG).show();showPlaybackRules();}
         },this::showPlaybackRules);
     }
-    void pickPlaybackRule(){Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivityForResult(intent,904);}catch(Exception first){try{startActivityForResult(new Intent(intent).setAction(Intent.ACTION_GET_CONTENT),904);}catch(Exception ignored){Toast.makeText(this,"系统未提供文件选择器，请安装文件管理器后导入 JSON 规则",Toast.LENGTH_LONG).show();}}}
+    void pickPlaybackRule(){Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivityForResult(intent,904);}catch(Exception first){try{startActivityForResult(new Intent(intent).setAction(Intent.ACTION_GET_CONTENT),904);}catch(Exception ignored){browsePlaybackRuleRoots();}}}
+    void browsePlaybackRuleRoots(){
+        final ArrayList<File> roots=new ArrayList<>();final ArrayList<String> names=new ArrayList<>();File received=getExternalFilesDir("playback-configs");if(received==null)received=new File(getFilesDir(),"playback-configs");received.mkdirs();roots.add(received);names.add("已收到的适配文件");
+        final boolean permission=checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;
+        if(permission){File local=Environment.getExternalStorageDirectory();if(local!=null){roots.add(new File(local,"Download"));names.add("下载文件夹");roots.add(local);names.add("电视本地文件");}File[] storage=new File("/storage").listFiles();if(storage!=null)for(File f:storage){String name=f.getName();if(f.isDirectory()&&f.canRead()&&!name.equals("emulated")&&!name.equals("self")){roots.add(f);names.add("U 盘 / 存储 · "+name);}}}else names.add("允许读取电视文件和 U 盘");
+        settingsPanel("rule-storage","选择适配文件的位置","只导入你选中的 JSON 文件，每份不超过 64 KB。",names.toArray(new String[0]),i->{if(i<roots.size())browsePlaybackRuleFolder(roots.get(i),roots.get(i));else requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},906);},this::showPlaybackRules);
+    }
+    void browsePlaybackRuleFolder(final File folder,final File allowedRoot){
+        storageWorker.execute(()->{final ArrayList<File> items=new ArrayList<>();boolean read=false;boolean capped=false;try{String base=allowedRoot.getCanonicalPath(),path=folder.getCanonicalPath();if(!path.equals(base)&&!path.startsWith(base+File.separator))throw new java.io.IOException();File[] files=folder.listFiles();read=files!=null;if(files!=null)for(File file:files){String canonical=file.getCanonicalPath();if(!RecoveryPolicy.jsonChild(base,canonical,file.getName(),file.isDirectory()))continue;if(file.isDirectory()||file.isFile()){if(items.size()>=256){capped=true;break;}items.add(file);}}Collections.sort(items,(a,b)->a.isDirectory()!=b.isDirectory()?(a.isDirectory()?-1:1):a.getName().compareToIgnoreCase(b.getName()));}catch(Exception ignored){read=false;}final boolean readable=read,truncated=capped;
+            handler.post(()->{if(isFinishing()||isDestroyed())return;if(!readable){Toast.makeText(this,"这个位置暂时无法读取，请检查权限或更换存储位置",Toast.LENGTH_LONG).show();return;}final boolean parent=!folder.equals(allowedRoot);ArrayList<String> labels=new ArrayList<>();labels.add(parent?"返回上一级":"返回存储位置");for(File file:items)labels.add((file.isDirectory()?"文件夹 · ":"JSON · ")+file.getName());String hint=items.isEmpty()?"这里还没有 JSON 文件，可放入文件后重新打开。":truncated?"此目录只显示前 256 项，请把适配文件放到单独的文件夹。":"选中后会先显示适用的应用，确认后才会保存。";settingsPanel("rule-folder-"+folder.getAbsolutePath(),folder.getName(),hint,labels.toArray(new String[0]),i->{if(i==0){if(parent)browsePlaybackRuleFolder(folder.getParentFile(),allowedRoot);else browsePlaybackRuleRoots();return;}File file=items.get(i-1);if(file.isDirectory())browsePlaybackRuleFolder(file,allowedRoot);else importPlaybackRule(Uri.fromFile(file));},()->{if(parent)browsePlaybackRuleFolder(folder.getParentFile(),allowedRoot);else browsePlaybackRuleRoots();});});
+        });
+    }
     void importPlaybackRule(Uri uri){
         storageWorker.execute(()->{PlaybackRule parsed=null;String error="";try{if(!"content".equals(uri.getScheme())&&!"file".equals(uri.getScheme()))throw new PlaybackRule.Invalid("请选择本地 JSON 文件");try(java.io.InputStream input=getContentResolver().openInputStream(uri)){parsed=PlaybackRules.get(this).parse(PlaybackRules.read(input));}}catch(Exception e){error=ruleError(e);}final PlaybackRule rule=parsed;final String problem=error;
             handler.post(()->{if(isFinishing()||isDestroyed())return;if(rule==null){Toast.makeText(this,problem,Toast.LENGTH_LONG).show();return;}PlaybackRules registry=PlaybackRules.get(this);rulePanel("导入规则 · "+rule.name,registry.describe(rule)+"\n\n保存后保持停用。",new String[]{"保存规则（停用）","取消"},i->{if(i==0)try{registry.install(rule);render();showPlaybackRule(registry.find(rule.id));}catch(Exception e){Toast.makeText(this,ruleError(e),Toast.LENGTH_LONG).show();}});});});
@@ -1021,7 +1043,7 @@ public class MainActivity extends Activity {
     }
     void pickDocument(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivityForResult(i,903);}catch(Exception first){try{Intent fallback=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"}).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(fallback,903);}catch(Exception second){Toast.makeText(this,"系统没有文件选择器，可使用 U 盘 / 旧系统文件浏览",Toast.LENGTH_LONG).show();chooseWallpaper();}}}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if((request==903||request==904)&&(result!=RESULT_OK||data==null||data.getData()==null)){if(settingsOpen){if(request==903)chooseWallpaper();else showPlaybackRules();}return;}if(request==904&&result==RESULT_OK&&data!=null&&data.getData()!=null){importPlaybackRule(data.getData());return;}if(request==903&&result==RESULT_OK&&data!=null&&data.getData()!=null){ProgressDialog progress=new ProgressDialog(this);progress.setTitle("正在导入背景");progress.setMessage("正在复制选定文件…");progress.setIndeterminate(true);progress.setCancelable(true);progress.setOnCancelListener(d->wallpapers.cancelImport());progress.show();wallpapers.importDocument(data.getData(),(ok,video)->{if(progress.isShowing())progress.dismiss();if(!isFinishing())Toast.makeText(this,ok?"已应用背景":"导入失败；请检查格式、容量、存储空间或文件提供器",Toast.LENGTH_LONG).show();if(!isFinishing()){if(ok)render();if(settingsOpen)chooseWallpaper();}});}}
-    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==905){WatchNextHistory.refresh();render();Toast.makeText(this,results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"已授权，等待系统继续观看记录":"未授权，仍可打开原应用",Toast.LENGTH_LONG).show();if(settingsOpen)showPlaybackRules();}if(request==902){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)browseRoots();else{Toast.makeText(this,"未授权，仍可使用内置风景和已保存背景",Toast.LENGTH_LONG).show();if(settingsOpen)chooseWallpaper();}}}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==906){browsePlaybackRuleRoots();return;}if(request==905){WatchNextHistory.refresh();render();Toast.makeText(this,results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"已授权，等待系统继续观看记录":"未授权，仍可打开原应用",Toast.LENGTH_LONG).show();if(settingsOpen)showPlaybackRules();}if(request==902){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)browseRoots();else{Toast.makeText(this,"未授权，仍可使用内置风景和已保存背景",Toast.LENGTH_LONG).show();if(settingsOpen)chooseWallpaper();}}}
     void browseRoots(){
         final ArrayList<File> roots=new ArrayList<>();final ArrayList<String> names=new ArrayList<>();File local=Environment.getExternalStorageDirectory();if(local!=null){roots.add(local);names.add("电视本地文件");}File[] storage=new File("/storage").listFiles();if(storage!=null)for(File f:storage){String n=f.getName();if(f.isDirectory()&&f.canRead()&&!n.equals("emulated")&&!n.equals("self")){roots.add(f);names.add("U 盘 / 存储 · "+n);}}roots.add(wallpapers.library());names.add("已保存背景");settingsPanel("storage","选择存储位置","只读取你选定的图片或视频",names.toArray(new String[0]),i->browseFolder(roots.get(i),roots.get(i)),this::chooseWallpaper);
     }

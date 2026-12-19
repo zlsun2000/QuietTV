@@ -64,6 +64,14 @@ public final class CoreChecks {
         check(InputSources.compare(one,two)<0&&InputSources.aliases(grouped).equals(aliases),"status presentation leaves sorting and stable aliases unchanged");
     }
     public static void main(String[] args){
+        check(RecoveryPolicy.videoDelay(0)==1000 && RecoveryPolicy.videoDelay(1)==3000,"decoder first retries");
+        check(RecoveryPolicy.videoDelay(2)==10000 && RecoveryPolicy.videoDelay(100)==60000,"decoder backoff capped");
+        check(RecoveryPolicy.canRetry(0,1) && !RecoveryPolicy.canRetry(1,30000) && RecoveryPolicy.canRetry(1,30001),"listener and cover reconnect limit");
+        String testRoot="storage"+java.io.File.separator+"Download";
+        check(RecoveryPolicy.jsonChild(testRoot,testRoot+java.io.File.separator+"A.JSON","A.JSON",false),"uppercase JSON");
+        check(!RecoveryPolicy.jsonChild(testRoot,testRoot+"2"+java.io.File.separator+"a.json","a.json",false),"sibling directory rejected");
+        check(!RecoveryPolicy.jsonChild(testRoot,testRoot+java.io.File.separator+".a.json",".a.json",false),"hidden rules ignored");
+        check(!RecoveryPolicy.jsonChild(testRoot,testRoot+java.io.File.separator+"a.apk","a.apk",false),"non-JSON files ignored");
         viewportChecks();
         inputChecks();
         check(GenericMediaHistory.observationRank(null)<GenericMediaHistory.observationRank(0),"missing media states are distinct from idle sessions");

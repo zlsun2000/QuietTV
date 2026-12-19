@@ -33,7 +33,8 @@ public final class MediaHistoryService extends NotificationListenerService {
         boolean removed=false;for(MediaSession.Token token:new ArrayList<>(tracks.keySet()))if(!retained.contains(token)){Track t=tracks.remove(token);t.capture(true);t.release();removed=true;}if(removed)GenericMediaHistory.changed(this);
     }
     private void disconnect(){connected=false;active=false;if(legacyHistoryOwned){LegacyHistoryListener.release();legacyHistoryOwned=false;}handler.removeCallbacksAndMessages(null);for(Track t:tracks.values())t.release();tracks.clear();if(manager!=null)try{manager.removeOnActiveSessionsChangedListener(sessions);}catch(Exception ignored){}if(artwork!=null)artwork.dispose();artwork=null;}
-    @Override public void onListenerDisconnected(){if(Looper.myLooper()!=Looper.getMainLooper())handler.post(this::disconnect);else disconnect();}
+    private void disconnected(){disconnect();handler.postDelayed(()->GenericMediaHistory.ensureConnected(this),1000);}
+    @Override public void onListenerDisconnected(){if(Looper.myLooper()!=Looper.getMainLooper())handler.post(this::disconnected);else disconnected();}
     @Override public void onDestroy(){disconnect();super.onDestroy();}
     // Deliberately do not implement onNotificationPosted/onNotificationRemoved.
     private final class Track {

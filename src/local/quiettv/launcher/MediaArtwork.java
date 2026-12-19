@@ -19,6 +19,13 @@ final class MediaArtwork {
     private int pending;
     private boolean disposed;
     private final HashMap<String,Long> nativeAttempts=new HashMap<>();
+    private long lastReconnect;
+    void networkRestored(){
+        long now=SystemClock.elapsedRealtime();
+        if(!RecoveryPolicy.canRetry(lastReconnect,now))return;
+        lastReconnect=now;
+        nativeAttempts.clear();
+    }
     boolean captureWatchNext(PlaybackRecord record,PlaybackRule rule,String address){
         if(disposed||!WatchNextHistory.eligible(app,rule))return false;String ref="localart:"+MediaRecordPolicy.digest(record.key());File saved=file(app,ref);if(saved!=null&&saved.isFile()&&System.currentTimeMillis()-saved.lastModified()<86400000){record.cover=ref;if(new HistoryStore(app).patchCover(record.key(),ref))GenericMediaHistory.changed(app);return true;}
         long now=System.currentTimeMillis();Long previous=nativeAttempts.get(record.key());if(previous!=null&&now-previous<300000)return false;
@@ -38,7 +45,7 @@ final class MediaArtwork {
         worker.execute(new Runnable(){public void run(){boolean saved=false;Bitmap image=null;try{
             {
                 image=bitmap;if(image==null)image=nativeRule!=null&&uri.startsWith("https:")?WatchNextArtwork.read(app,nativeRule,uri):read(uri,record.source);if(image==null||image.isRecycled()||image.getWidth()<1||image.getHeight()<1)throw new IOException("No artwork");
-                float scale=Math.min(1f,640f/Math.max(image.getWidth(),image.getHeight()));Bitmap output=Bitmap.createScaledBitmap(image,Math.max(1,(int)(image.getWidth()*scale)),Math.max(1,(int)(image.getHeight()*scale)),true);File temp=new File(target.getPath()+".tmp");try{try(FileOutputStream out=new FileOutputStream(temp)){if(!output.compress(Bitmap.CompressFormat.JPEG,88,out))throw new IOException("Cannot encode artwork");}if(target.exists()&&!target.delete())throw new IOException("Cannot replace artwork");saved=temp.renameTo(target);}finally{temp.delete();if(output!=image)output.recycle();}trim();
+                float scale=Math.min(1f,640f/Math.max(image.getWidth(),image.getHeight()));Bitmap output=Bitmap.createScaledBitmap(image,Math.max(1,(int)(image.getWidth()*scale)),Math.max(1,(int)(image.getHeight()*scale)),true);if(!directory.isDirectory()&&!directory.mkdirs()&&!directory.isDirectory())throw new IOException("Cache unavailable");File temp=new File(target.getPath()+".tmp");try{try(FileOutputStream out=new FileOutputStream(temp)){if(!output.compress(Bitmap.CompressFormat.JPEG,88,out))throw new IOException("Cannot encode artwork");}if(target.exists()&&!target.delete())throw new IOException("Cannot replace artwork");saved=temp.renameTo(target);}finally{temp.delete();if(output!=image)output.recycle();}trim();
             }
         }catch(Exception e){android.util.Log.w("QuietTVMedia","Artwork unavailable: "+e.getClass().getSimpleName());}finally{if(image!=null&&image!=bitmap&&!image.isRecycled())image.recycle();}
         final boolean success=saved;main.post(new Runnable(){public void run(){pending--;if(!disposed&&success&&(nativeRule==null||WatchNextHistory.eligible(app,nativeRule))&&new HistoryStore(app).patchCover(record.key(),ref))GenericMediaHistory.changed(app);}});

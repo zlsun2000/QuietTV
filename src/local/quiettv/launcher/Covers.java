@@ -40,5 +40,6 @@ final class Covers {
         }});return null;
     }
     private void trim(){File[] files=directory.listFiles();if(files==null||files.length<=16)return;Arrays.sort(files,new Comparator<File>(){public int compare(File a,File b){return Long.compare(b.lastModified(),a.lastModified());}});for(int i=16;i<files.length;i++)files[i].delete();}
+    void retryLocal(){failed.clear();failures.clear();}
     void dispose(){disposed=true;worker.shutdownNow();main.removeCallbacksAndMessages(null);pending.clear();bitmaps.evictAll();}
 }

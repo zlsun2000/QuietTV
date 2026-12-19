@@ -67,5 +67,11 @@ final class GenericMediaHistory {
     }
     static void changed(Context c){c.sendBroadcast(new Intent(HistoryStore.CHANGED).setPackage(c.getPackageName()),"local.quiettv.launcher.permission.INTERNAL");}
     static void rebind(Context c){if(Build.VERSION.SDK_INT>=24&&permission(c)&&!lowRamListenerUnsupported(c))try{android.service.notification.NotificationListenerService.requestRebind(listener(c));}catch(Exception ignored){}}
+    private static long lastBindAttempt;
+    static void ensureConnected(Context c){
+        if(serviceConnected()||!permission(c)||lowRamListenerUnsupported(c))return;
+        HistoryStore store=new HistoryStore(c);if(!store.enabled()||!store.genericEnabled())return;
+        long now=SystemClock.elapsedRealtime();if(!RecoveryPolicy.canRetry(lastBindAttempt,now))return;lastBindAttempt=now;rebind(c);
+    }
     private GenericMediaHistory(){}
 }
