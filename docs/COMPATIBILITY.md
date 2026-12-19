@@ -41,6 +41,12 @@
 
 维护者可查阅 [完整检查记录](COMPATIBILITY-DETAILS.md)，其中按日期保留测试版本、方法、结果和限制。
 
+## 1.1.0 Beta 2 本地验证
+
+公开测试包在隔离的 Android TV API 30 模拟器上核对了六类设置、连续开关、子页返回、焦点恢复、大字号、布局、壁纸、备份与规则。4K 仅验证不支持时隐藏开关并保持普通画面。未在实体电视安装这个公开测试包。
+
+节目海报需要系统节目表、读取授权以及可见的预览频道。模拟器首次未显示合成频道，在系统的 Customize channels 中允许 QuietTV sample 后，来源、横图、焦点、隐藏和无效跳转拦截均通过。缺少节目表时只保留本地图片轮播。以下命令中的测试频道需在创建后、运行 PreviewChecks 前确认可见。
+
 ## 1.1.0 Beta 1 本地验证
 
 这版只在独立的 Android TV 30 模拟器运行。已检查全新安装、设置返回与焦点、文件导入、配置恢复、规则校验、系统继续观看、封面清理、视频恢复和本地图片轮播。原厂桌面优先，未验证取得默认桌面的效果。未验证真实视频平台、实体 U 盘、旧系统、长时间运行及厂商对通知监听的限制。
@@ -50,6 +56,7 @@
 ~~~sh
 adb -s emulator-5586 shell pm grant local.quiettv.launcher android.permission.READ_TV_LISTINGS
 adb -s emulator-5586 shell am broadcast -a local.quiettv.checks.SEED_PREVIEW -n local.quiettv.checks/.TvProgramFixture
+# 如系统未自动展示，先在模拟器的频道管理里开启 QuietTV sample。
 adb -s emulator-5586 shell am force-stop local.quiettv.launcher
 adb -s emulator-5586 shell am instrument -w local.quiettv.checks/local.quiettv.launcher.PreviewChecks
 adb -s emulator-5586 shell am broadcast -a local.quiettv.checks.CLEAR_PREVIEW -n local.quiettv.checks/.TvProgramFixture

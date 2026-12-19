@@ -36,7 +36,7 @@ For **Android 6.0+ TVs and boxes that allow third-party apps**.
 
 **Installing, handling the Home button, and starting at boot are separate capabilities.** Firmware can restrict each one. Some devices require extra setup or ADB troubleshooting; “no ADB for basic installation” does not cover every permission or adaptation workflow. Keep the stock launcher installed and enabled.
 
-**Upgrading:** official versions 0.13.0–1.0.1 can upgrade directly to 1.0.2 while retaining settings. Version 0.12.0 and earlier used a different signing identity. Uninstalling deletes settings, backgrounds, and history; see the [upgrade and recovery guide](docs/INSTALL.en.md#upgrading) first.
+**Upgrading** requires a compatible signing identity. Local test builds may use a different key. Official versions 0.13.0–1.0.1 can upgrade directly to 1.0.2 while retaining settings. Version 0.12.0 and earlier used a different signing identity. Uninstalling deletes settings, backgrounds, and history; see the [upgrade and recovery guide](docs/INSTALL.en.md#upgrading) first.
 
 To switch back, choose the stock launcher in the TV's default-app settings and turn off QuietTV's optional Home-key accessibility service if enabled. Opening another launcher once does not change the default.
 
@@ -51,7 +51,7 @@ QuietTV uses **Watch Next**, app broadcasts, or **MediaSession** data, then hand
 | [SmartTube 32.56](docs/playback-rules/smarttube-32.56-session.json) | Position resume after closing the client on the same personal test setup | Pinned package, version, and certificate. Public APK not retested there; older SmartYouTube is not supported by this rule |
 | [TCL Bilibili variant](docs/playback-rules/bilibili-tcl.json) | Historical success with an earlier TV distribution | Current 1.7.7 adaptation has not succeeded; this is not general Bilibili support |
 
-In the Chinese UI, open **控制中心 → 设置 → 桌面设置 → 继续播放 → 适配规则与导入 → 导入 JSON 规则** (Control center → Settings → Launcher settings → Continue playing → Rules and import → Import JSON). Review the target version and notes, save, then enable the rule manually and play something normally in the original app. Enable the permissions required by that adapter.
+In **1.1.0 beta 2**, open **QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). For 1.0.x see the [version-specific instructions](docs/INSTALL.en.md#continue-playing). Review the target version, save the file, enable the rule manually and play something in the source app.
 
 Opening an app, opening content, restoring an active session, and passing a playback position are different capabilities. **A progress bar or a valid configuration does not prove exact resume.** See [compatibility details (中文)](docs/COMPATIBILITY.md).
 
@@ -84,9 +84,12 @@ Help me install QuietTV: https://github.com/zlsun2000/QuietTV
 TV model: [fill in]; Android version: [fill in or unknown].
 Method: [USB drive / ADB]; if ADB, target: [provide locally, never publish].
 
-Read README.en.md and docs/INSTALL.en.md first. Prefer the APK from
+Read README.en.md and docs/INSTALL.en.md from the matching stable release. Prefer the APK from
 the latest official stable Release; check its published hash and signing
-information. Do not build from source just to install the official app.
+information. Report anything you cannot verify. Do not substitute a local build.
+Before updating, compare package, version code and signer. Stop on a downgrade
+or mismatched signer. Without a method or a specific ADB target, give steps only.
+Do not scan the network.
 For USB, give clear steps. By selecting ADB, I authorize installation or
 a same-signature update of the official APK on this target only. Preserve
 data; do not uninstall to work around a signature mismatch.
@@ -108,8 +111,9 @@ docs/CUSTOMIZATION.md, and docs/WRITING.md. Preserve my uncommitted work.
 Prefer supported parameters in res/raw/ui_defaults.properties. Preserve
 remote navigation, focus, complete rows, window scaling, and existing data.
 Use a separate JSON rule for media adaptation when existing adapters fit.
-Build with my own signing key; handle passwords through secure input and
-keep signing material out of Git. Establish a clean build/core-check
+Record the source tag or commit. Use my local key. Keep secrets out of chat and Git.
+If no key is specified, use an isolated test key and explain upgrade compatibility.
+Establish a clean build/core-check
 baseline, make focused changes, and repeat the relevant checks.
 Deliver the diff, APK, and validation limits. Work on this computer only;
 wait for explicit authorization before installing on a TV or publishing.
@@ -119,7 +123,7 @@ wait for explicit authorization before installing on a TV or publishing.
 
 **Copy the [quick rule prompt](RULE-PROMPT.md#quick-version-fill-in-the-app-name)** and fill in just the app name. Generated rules are marked `unverified`. When unsure, use the [full version](RULE-PROMPT.md#full-version) with version information and interfaces you are authorized to inspect. Missing evidence should produce a list of unknowns, not an invented working integration.
 
-**One prompt → one sourced JSON rule → one device report → one community contribution.**
+Ask the assistant to distinguish a record source from what clicking a card actually does. Some apps open only their home or history screen. Record which behavior still needs testing.
 
 Rules do not require rebuilding the launcher. Imported and updated rules stay disabled until the user reviews and enables them. [Specification and schema (中文)](docs/PLAYBACK-RULES.md) · [An adaptation case study (中文)](docs/QIYI-SMARTTUBE-DEVELOPMENT.md)
 

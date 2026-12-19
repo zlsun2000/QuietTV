@@ -28,6 +28,10 @@ Copy this template into your rule directory's `README.md` and replace prompts wi
 
 Link official documentation or describe the authorized app version, method, and observed interface shapes. Explain evidence for fields, units, routes, versions, and signers without redistributing APKs, decompiled implementations, real events, or full links.
 
+请分别给出记录来源和点击后行为的证据。标明核对过的静幕版本或提交、规则文件路径、校验工具与实际结果。只确认了历史列表入口时，明确写出仍需用户选择内容。未运行的检查写“未测”。
+
+Document the record source and click behavior separately. Include the QuietTV version or commit, rule path, tools and actual results. If a history list requires another selection, say so. Mark checks you did not run as untested.
+
 ## 导入与关闭 / Import and disable
 
 写明所需开关和权限、导入后手动启用的路径、是否与其他规则重叠，以及如何停用或回退。新规则默认停用；记录最多 8 条。不要要求用户停用系统包或开放公网 ADB。

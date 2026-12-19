@@ -12,7 +12,7 @@
 | `MediaHistoryService.java` / `GenericMediaHistory.java` | 通过获准的 MediaSession 监听与当前会话恢复 |
 | `WatchNextHistory.java` | 用户启用的系统 Watch Next 读取、来源及入口校验、点击时重新查询；不保存完整链接 |
 | `PlaybackRule.java` / `PlaybackRules.java` / `RuleHistoryReceiver.java` | 有界声明式规则、导入/启停/回退、广播/会话映射、目标校验及续播；内置渠道规则在 `res/raw/rule_*.json` |
-| `Covers.java` / `MediaArtwork.java` | 媒体应用提供的 bitmap/所属 content provider，本地限额缓存；WatchNextArtwork 的可选系统海报例外见 ARTWORK-REVIEW.md |
+| `Covers.java` / `MediaArtwork.java` | 媒体应用提供的 bitmap/所属 content provider，本地限额缓存；系统海报与广播封面的联网条件见 ARTWORK-REVIEW.md |
 | `WeatherRepository.java` / `WeatherButton.java` | 同意后查询天气，缓存与离线状态 |
 | `LocalMaintenanceReceiver.java` | 仅持系统 DUMP 权限的本地维护接口，不是公网服务 |
 | `res/raw/` | 原创山湖背景和 `ui_defaults.properties` |
@@ -43,7 +43,7 @@
 
 ## 本地数据与迁移
 
-主页右上角显示 Android 当前网络连接状态。控制中心用左栏切换主页布局、网络、输入源和设置，在右栏直接执行操作。主页布局保存 `home` 中的分行、常用应用和输入源偏好，继续播放开关沿用原播放记录设置。输入源操作使用系统已验证的入口。桌面设置保留外观、应用、继续播放、天气和系统五组。设置面板记住各页面的操作焦点和返回路径，继续播放规则预检及记录清理位于高级设置。
+主页右上角的齿轮和遥控器菜单键都打开同一个 `ControlCenter`。左栏按桌面与应用、壁纸、继续播放、天气、网络与输入、系统分组。开关直接更新偏好并保留焦点，子页返回时按动作键恢复位置。网络图标直达网络与输入。默认桌面选择、Home 键修复和打开其他桌面仍是三个独立操作。
 
 `TvHistoryInspection` 是显式 DUMP 维护请求触发的只读排查工具，独立检查 `READ_TV_LISTINGS` 授权及历史开关，只在固定系统提供者中按目标包查询有界 Watch Next/预览数据；保存脱敏计数，不自动采集历史或启动提供者给出的 Intent。它区分权限过滤和空结果，另有 `WatchNextHistory` 供用户主动启用的 `watch_next` JSON 规则采集记录。
 
@@ -57,4 +57,6 @@ Watch Next 适配器仅在 API 26+、用户解锁、历史/通用/每应用开�
 
 原始 internal_provider_id 只生成包名域内摘要；记录保存摘要、数字行定位、真实标题和进度。点击时按摘要重新匹配系统记录，行复用或删除不会打开另一内容。系统 Intent 使用 parseUri(raw, 0) 兼容两种 Android 序列化格式；只按 JSON 固定的 action、可选组件、scheme/host、路径和参数名重建，不转发 flags、extras、selector、ClipData 或任意组件。封装参数只在此次查询/跳转内存中存在，完整 URI 不写历史、缓存或日志。原生入口能力为 native，进度由应用决定；读取成功不等于精确续播成功。
 
-同一应用存在可解析的进度或应用自身历史续播入口时，展示层隐藏同应用的 MediaSession 应用占位项；具体条目仅按明确身份或限定的同名/分集规则隐藏，不合并进度或删除原键。停用或失效的入口不能隐藏备用项。同一配置、同一内容 ID 的会话在暂时失去标题时保留原始身份和完整标题，使用新进度，不能跨规则或内容继承。海报参数由独立可选 Watch Next JSON 声明，传递于读取任务内存，存储仍只接受 localart 摘要；本次普通广播/会话配置不新增网络封面。
+同一应用存在可解析的进度或应用自身历史续播入口时，展示层隐藏同应用的 MediaSession 应用占位项；具体条目仅按明确身份或限定的同名/分集规则隐藏，不合并进度或删除原键。停用或失效的入口不能隐藏备用项。同一配置、同一内容 ID 的会话在暂时失去标题时保留原始身份和完整标题，使用新进度，不能跨规则或内容继承。系统海报使用可选的 `watchNext.artwork`。1.1.0 测试版还支持广播规则的顶层 `artwork`，要求限定目标签名、精确域名并单独同意。媒体会话不支持这两种声明。续播图片缓存使用 localart 摘要。
+
+`SlideShow` 单独处理本地轮播和可选的节目海报。仅在系统提供兼容节目表时显示节目来源选项，选中频道的预览与 Watch Next 续播记录分别读取。图片网址不会落入历史。通过系统文件选择器导出和恢复配置由 `PortableBackup` 处理，默认不导出播放历史。
