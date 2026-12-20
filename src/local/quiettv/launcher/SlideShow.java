@@ -267,9 +267,15 @@ final class SlideShow {
                 },this::channelInfo);
             },this::menu);
     }
+    // ACTION_OPEN_DOCUMENT_TREE is available on API 21, isTreeUri only on API 24.
+    static boolean albumTree(Uri uri){
+        if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null||uri.getAuthority().isEmpty())return false;
+        List<String> parts=uri.getPathSegments();
+        return parts.size()==2&&"tree".equals(parts.get(0))&&!parts.get(1).isEmpty();
+    }
     void tree(Uri tree){
         if(tree!=null)try{
-            if(!"content".equals(tree.getScheme())||!DocumentsContract.isTreeUri(tree))throw new IOException();
+            if(!albumTree(tree))throw new IOException();
             host.getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
             String old=prefs.getString("slide_tree","");
             prefs.edit().putString("slide_tree",tree.toString()).apply();

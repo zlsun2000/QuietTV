@@ -59,7 +59,7 @@ docs/PLAYBACK-RULES.md、docs/playback-rules/schema.json 和相关源码。
 
 Use this for missing cards, unexpected destinations, incorrect progress or missing artwork. **Start with the app and symptom.** You can troubleshoot without an imported rule. For a new integration, use the [rule creation prompt](RULE-PROMPT.md#english).
 
-In the 1.1.0 beta, go to QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 (Rules and import). Select the rule and choose 检查配置与最近记录 (Check configuration and recent records). This check does not start playback. See the [installation guide](docs/INSTALL.en.md) for 1.0.x.
+In 1.1.0 RC1, go to QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 (Rules and import). Select the rule and choose 检查配置与最近记录 (Check configuration and recent records). This check does not start playback. See the [installation guide](docs/INSTALL.en.md) for 1.0.x.
 
 ~~~text
 Help me troubleshoot Continue playing in QuietTV. Diagnose first. Do not write or edit JSON.

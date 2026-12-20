@@ -5,7 +5,7 @@ param(
     [string]$BuildTools='',
     [string]$Keystore='',
     [string]$Apk='',
-    [ValidateSet('display','settings','wallpaper','rules','fresh','upgrade','seed_v100','upgrade_v101','seed_v101','upgrade_v102','fourk')][string]$Phase='display',
+    [ValidateSet('display','settings','wallpaper','rules','fresh','upgrade','seed_v100','upgrade_v101','seed_v101','upgrade_v102','seed_v102','upgrade_v110','fourk')][string]$Phase='display',
     [string]$Serial='emulator-5570',
     [int]$ServerPort=5041,
     [switch]$ReuseChecks,
@@ -69,6 +69,7 @@ Check 'signing'
 }elseif(-not(Test-Path -LiteralPath "$out\checks.apk")){throw 'Build the check APK before using -ReuseChecks'}
 Guest install -r $Apk
 Guest install -r "$out\checks.apk"
+if($Phase -eq 'seed_v102'){Guest shell pm grant local.quiettv.launcher android.permission.READ_TV_LISTINGS}
 if($Phase -eq 'fresh'){Guest shell pm clear local.quiettv.launcher}
 if($Phase -eq 'rules'){Guest shell pm revoke local.quiettv.launcher android.permission.READ_TV_LISTINGS}
 Guest shell am force-stop local.quiettv.launcher

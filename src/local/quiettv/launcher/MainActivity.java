@@ -1129,10 +1129,10 @@ public class MainActivity extends Activity {
             try{
                 if(code==921){
                     JSONObject saved=PortableBackup.read(this,uri);
-                    String summary=(saved.has("layout")?"替换主页布局、分类、收藏和天气偏好。":"只合并规则。")+
+                    String summary=(saved.has("layout")?"替换主页布局、分类、收藏、温度单位，以及主题颜色、背景加深、动态效果和轮播间隔。"+(saved.has("city")?"替换天气城市。":"保留本机城市。"):"只合并规则。")+
                         "\n包含 "+saved.getJSONObject("rules").length()+" 份规则，跳过同版或旧版，新规则保持停用。"+
                         (saved.has("history")?"\n将替换本机播放历史。":"\n保留本机播放历史。")+
-                        "\n保留当前背景和权限。背景原文件可从外观设置单独导入。";
+                        "\n保留本机壁纸文件、轮播来源和权限。";
                     handler.post(()->{
                         if(isDestroyed()||isFinishing())return;
                         settingsPanel("backup-confirm","恢复前确认",summary,new String[]{"取消","确认恢复"},i->{

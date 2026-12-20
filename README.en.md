@@ -51,7 +51,7 @@ QuietTV uses **Watch Next**, app broadcasts, or **MediaSession** data, then hand
 | [SmartTube 32.56](docs/playback-rules/smarttube-32.56-session.json) | Position resume after closing the client on the same personal test setup | Pinned package, version, and certificate. Public APK not retested there; older SmartYouTube is not supported by this rule |
 | [TCL Bilibili variant](docs/playback-rules/bilibili-tcl.json) | Historical success with an earlier TV distribution | Current 1.7.7 adaptation has not succeeded; this is not general Bilibili support |
 
-In **1.1.0 beta 2**, open **QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). For 1.0.x see the [version-specific instructions](docs/INSTALL.en.md#continue-playing). Review the target version, save the file, enable the rule manually and play something in the source app.
+In **1.1.0 RC1**, open **QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). For 1.0.x see the [version-specific instructions](docs/INSTALL.en.md#continue-playing). Review the target version, save the file, enable the rule manually and play something in the source app.
 
 Opening an app, opening content, restoring an active session, and passing a playback position are different capabilities. **A progress bar or a valid configuration does not prove exact resume.** See [compatibility details (中文)](docs/COMPATIBILITY.md).
 

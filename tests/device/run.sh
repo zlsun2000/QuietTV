@@ -86,7 +86,6 @@ adb_device shell settings put global device_provisioned 1
 adb_device shell settings put secure user_setup_complete 1
 adb_device shell settings put secure tv_user_setup_complete 1
 adb_device shell input keyevent 82
-adb_device install -r "$project_root/QuietTV.apk"
 android_jar="$sdk_root/platforms/android-28/android.jar"
 "$build_tools/aapt" package -f -M "$project_root/tests/device/AndroidManifest.xml" -A "$project_root/docs/playback-rules" -I "$android_jar" -J "$out_dir/gen" -F "$out_dir/resources.apk"
 find "$project_root/tests/device/src" -name '*.java' -print0 | xargs -0 javac --release 8 -encoding UTF-8 -classpath "$project_root/build/classes:$android_jar" -d "$out_dir/classes"
@@ -96,6 +95,25 @@ cp "$out_dir/resources.apk" "$out_dir/unsigned.apk"
 jar uf "$out_dir/unsigned.apk" -C "$out_dir/dex" classes.dex
 "$build_tools/zipalign" -f 4 "$out_dir/unsigned.apk" "$out_dir/aligned.apk"
 java -jar "$build_tools/lib/apksigner.jar" sign --ks "$project_root/local-test.jks" --ks-key-alias quiettv --ks-pass env:QUIETTV_KEYSTORE_PASSWORD --key-pass env:QUIETTV_KEYSTORE_PASSWORD --out "$out_dir/checks.apk" "$out_dir/aligned.apk"
+# Keep the original same-APK migration test below. On TV 23 also exercise a
+# real covering install from v1.0.2, signed with the same disposable CI key.
+if [[ "$image" == 'system-images;android-23;android-tv;x86' ]]; then
+  baseline="$out_dir/v102"
+  mkdir -p "$baseline"
+  git -C "$project_root" archive 6c9c0cd188f60c1c4518088dc8231564c4801cd1 | tar -x -C "$baseline"
+  QUIETTV_KEYSTORE="$project_root/local-test.jks" QUIETTV_RUN_CHECKS=0 bash "$baseline/build.sh"
+  adb_device install "$baseline/QuietTV.apk"
+  adb_device install "$out_dir/checks.apk"
+  adb_device shell pm grant local.quiettv.launcher android.permission.READ_TV_LISTINGS
+  for phase in seed_v102 upgrade_v110; do
+    if [[ "$phase" == upgrade_v110 ]]; then adb_device install -r "$project_root/QuietTV.apk"; fi
+    adb_device shell am force-stop local.quiettv.launcher
+    timeout 120s "$adb_bin" -s "$serial" shell am instrument -w -e phase "$phase" local.quiettv.checks/local.quiettv.launcher.DeviceChecks | tee "$project_root/build/ci-artifacts/$phase.txt"
+    grep -q "INSTRUMENTATION_RESULT: passed=$phase:" "$project_root/build/ci-artifacts/$phase.txt"
+  done
+  adb_device uninstall local.quiettv.launcher
+fi
+adb_device install -r "$project_root/QuietTV.apk"
 adb_device install -r "$out_dir/checks.apk"
 # Set HOME after both installs; stock TV policies may still override the preference.
 if [[ "$image" != 'system-images;android-23;android-tv;x86' ]]; then

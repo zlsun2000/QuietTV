@@ -267,7 +267,7 @@ CEC changes, forced resolution, volume changes, or boot replacement.
 Retain the stock launcher.
 Omit artwork by default. Only consider it on explicit request after
 a separate source and service review. Use watchNext.artwork for Watch Next.
-Only supported builds (1.1.0 beta) allow top-level artwork for broadcast,
+Only supported builds (1.1.0 RC1) allow top-level artwork for broadcast,
 with an event-supplied public field, pinned signer, exact hosts and
 separate opt-in. No media_session artwork declaration or URL templates.
 No constant image URLs, arbitrary hosts, catalog lookup, or credentials.

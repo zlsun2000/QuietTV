@@ -16,7 +16,7 @@ The main settings panel follows the TV language in Chinese and English. Some sub
 
 App organization, the clock, and imported backgrounds work offline. Weather and playback history are disabled on fresh installations; enable them only if you want them.
 
-**Check the top-right menu first.** This guide describes QuietTV settings in 1.1.0 beta 2. The download page offers released builds. For the earlier Control center, see [Continue playing](#continue-playing).
+**Check the top-right menu first.** This guide describes QuietTV settings in 1.1.0 RC1. The download page offers released builds. For the earlier Control center, see [Continue playing](#continue-playing).
 
 Select a category with Up or Down. Right enters the options, Left returns to categories and Back closes the main panel. Use Home & apps to change rows and Connections to switch inputs. The optional 4K home screen is under System on supported devices. It defaults to off.
 
@@ -116,10 +116,10 @@ ADB is for users who explicitly choose computer-assisted installation or trouble
 
 For commands, error-code interpretation, and recovery details, see [advanced installation (中文)](INSTALL-ADVANCED.md#使用-adb-的高级安装). Do not uninstall a data-bearing app merely to resolve a signature mismatch, or disable the stock launcher to make Home work.
 
-## 1.1.0 beta
+## 1.1.0 RC1
 
 Open QuietTV settings. Continue playing brings recording, permissions, app controls, rule import and cover management together. Reconnection still depends on the TV's notification service.
 
 Under Wallpaper, use Local photo slideshow after saving at least two photos. On Android 8+ TVs with a compatible listings provider, the entry is called Slideshow and offers program posters as wallpapers. If the list is empty, check TV listings access and allow the channel in the system channel manager where available. Folder selection requires a system folder picker. Focus a program title to pause rotation, press OK to try the source, or long press to hide it. If no usable posters are available, QuietTV keeps the previous wallpaper. Broadcast artwork and channel web images require separate opt-ins. Image hosts see your IP and the requested path.
 
-Under System, choose Backup and restore. Use the system document picker to select a USB drive. Backups are plain text and omit history unless requested. Save the original background separately. Restored new and updated rules are off. Test builds may be signed differently from official releases. Keep the installed app and its data if signatures differ.
+Under System, choose Backup and restore. Use the system document picker to select a USB drive. Backups are plain text and omit history unless requested. Restoring settings replaces the theme, dimming, motion and slideshow interval. The current wallpaper file and slideshow source stay on the TV. Save the original background separately. Restored new and updated rules are off. Test builds may be signed differently from official releases. Keep the installed app and its data if signatures differ.

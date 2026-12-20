@@ -41,6 +41,12 @@ public final class WallpaperChecks extends Instrumentation {
     @Override public void onCreate(Bundle args){super.onCreate(args);start();}
     @Override public void onStart(){Bundle result=new Bundle();try{
         if(!(Build.FINGERPRINT.contains("generic")||Build.MODEL.contains("sdk")||Build.MODEL.contains("Emulator")||(Build.FINGERPRINT.startsWith("google/sdk_google_atv_x86/emulator_x86_arm:14/")&&"ranchu".equals(Build.HARDWARE))))throw new AssertionError("Disposable emulator only");
+        android.net.Uri tree=android.provider.DocumentsContract.buildTreeDocumentUri("local.quiettv.checks.documents","primary:Pictures/TV");
+        check(SlideShow.albumTree(tree),"album tree with encoded path is valid on the minimum Android version");
+        check(!SlideShow.albumTree(null)&&!SlideShow.albumTree(android.net.Uri.parse("content://provider/tree/"))
+            &&!SlideShow.albumTree(android.net.Uri.parse("file:///tree/example"))
+            &&!SlideShow.albumTree(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,"child")),
+            "invalid or individual document results cannot replace an album");
         Context c=getTargetContext();SharedPreferences home=c.getSharedPreferences("home",0);
         home.edit().putBoolean("setup_seen",true).putString("wallpaper_kind","builtin").putBoolean("wallpaper_motion",true).commit();c.getSharedPreferences("playback_history",0).edit().putBoolean("enabled",false).commit();c.getSharedPreferences("weather",0).edit().clear().commit();
         ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));activity=(MainActivity)waitForMonitorWithTimeout(monitor,10000);removeMonitor(monitor);if(activity==null)throw new AssertionError("No launcher");check(await(()->{wallpaper=(Wallpapers)field(activity,"wallpapers");return wallpaper!=null&&imageReady();}),"initial builtin image is attached");frames();Thread.sleep(1200);
