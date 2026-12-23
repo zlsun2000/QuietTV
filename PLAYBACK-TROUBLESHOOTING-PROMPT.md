@@ -4,7 +4,7 @@
 
 没有卡片、点了只进首页、总从头播放，或只有封面不见了，都可以用这段。**先填应用名和现象即可**。没有导入规则也能排查。要为新应用制作适配文件，请用 [续播适配 Prompt](RULE-PROMPT.md)。
 
-如果已导入规则，1.1.0 测试版可在「静幕设置 → 继续播放 → 规则、封面与记录管理 → 适配规则与导入 → 选择对应规则 → 检查配置与最近记录」查看提示。[1.0.x 菜单对照](docs/INSTALL.md#继续播放)。这项检查不会启动播放。
+如果已导入规则，1.1.0可在「静幕设置 → 继续播放 → 规则、封面与记录管理 → 适配规则与导入 → 选择对应规则 → 检查配置与最近记录」查看提示。[1.0.x 菜单对照](docs/INSTALL.md#继续播放)。这项检查不会启动播放。
 
 ## 复制给 AI
 
@@ -59,7 +59,7 @@ docs/PLAYBACK-RULES.md、docs/playback-rules/schema.json 和相关源码。
 
 Use this for missing cards, unexpected destinations, incorrect progress or missing artwork. **Start with the app and symptom.** You can troubleshoot without an imported rule. For a new integration, use the [rule creation prompt](RULE-PROMPT.md#english).
 
-In 1.1.0 RC1, go to QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 (Rules and import). Select the rule and choose 检查配置与最近记录 (Check configuration and recent records). This check does not start playback. See the [installation guide](docs/INSTALL.en.md) for 1.0.x.
+In 1.1.0, go to QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 (Rules and import). Select the rule and choose 检查配置与最近记录 (Check configuration and recent records). This check does not start playback. See the [installation guide](docs/INSTALL.en.md) for 1.0.x.
 
 ~~~text
 Help me troubleshoot Continue playing in QuietTV. Diagnose first. Do not write or edit JSON.

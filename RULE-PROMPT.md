@@ -113,7 +113,7 @@ Watch Next：API 26+，id 使用 providerIdHash；native 路由不带 intent，
 不 root，不停用或卸载系统包，不改分区、系统属性、CEC、分辨率、
 音量或开机入口；保留原厂桌面。
 默认省略所有 artwork。仅在我明确要求且有独立来源和服务审查时考虑。
-Watch Next 海报用 watchNext.artwork。支持广播封面的版本（1.1.0 测试版）
+Watch Next 海报用 watchNext.artwork。支持广播封面的版本（1.1.0）
 才可在 broadcast 顶层使用 artwork，仅映射事件直接提供的公开图片字段，
 限定签名和精确域名，另需用户开启广播联网封面。media_session 无此配置。
 禁止图片地址模板、常量、目录抓取、凭据参数或任意域名。续播和海报分开验证。
@@ -267,7 +267,7 @@ CEC changes, forced resolution, volume changes, or boot replacement.
 Retain the stock launcher.
 Omit artwork by default. Only consider it on explicit request after
 a separate source and service review. Use watchNext.artwork for Watch Next.
-Only supported builds (1.1.0 RC1) allow top-level artwork for broadcast,
+Only supported builds (1.1.0) allow top-level artwork for broadcast,
 with an event-supplied public field, pinned signer, exact hosts and
 separate opt-in. No media_session artwork declaration or URL templates.
 No constant image URLs, arbitrary hosts, catalog lookup, or credentials.

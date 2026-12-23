@@ -36,7 +36,7 @@ For **Android 6.0+ TVs and boxes that allow third-party apps**.
 
 **Installing, handling the Home button, and starting at boot are separate capabilities.** Firmware can restrict each one. Some devices require extra setup or ADB troubleshooting; “no ADB for basic installation” does not cover every permission or adaptation workflow. Keep the stock launcher installed and enabled.
 
-**Upgrading** requires a compatible signing identity. Local test builds may use a different key. Official versions 0.13.0–1.0.1 can upgrade directly to 1.0.2 while retaining settings. Version 0.12.0 and earlier used a different signing identity. Uninstalling deletes settings, backgrounds, and history; see the [upgrade and recovery guide](docs/INSTALL.en.md#upgrading) first.
+**Upgrading** requires a compatible signing identity. Local test builds may use a different key. Official versions 0.13.0–1.0.2 can upgrade directly to 1.1.0 while retaining settings. Version 0.12.0 and earlier used a different signing identity. Uninstalling deletes settings, backgrounds, and history; see the [upgrade and recovery guide](docs/INSTALL.en.md#upgrading) first.
 
 To switch back, choose the stock launcher in the TV's default-app settings and turn off QuietTV's optional Home-key accessibility service if enabled. Opening another launcher once does not change the default.
 
@@ -51,7 +51,7 @@ QuietTV uses **Watch Next**, app broadcasts, or **MediaSession** data, then hand
 | [SmartTube 32.56](docs/playback-rules/smarttube-32.56-session.json) | Position resume after closing the client on the same personal test setup | Pinned package, version, and certificate. Public APK not retested there; older SmartYouTube is not supported by this rule |
 | [TCL Bilibili variant](docs/playback-rules/bilibili-tcl.json) | Historical success with an earlier TV distribution | Current 1.7.7 adaptation has not succeeded; this is not general Bilibili support |
 
-In **1.1.0 RC1**, open **QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). For 1.0.x see the [version-specific instructions](docs/INSTALL.en.md#continue-playing). Review the target version, save the file, enable the rule manually and play something in the source app.
+In **1.1.0**, open **QuietTV settings → Continue playing → Rules, artwork and history → 适配规则与导入 → 导入 JSON 规则** (Rules and import → Import JSON). For 1.0.x see the [version-specific instructions](docs/INSTALL.en.md#continue-playing). Review the target version, save the file, enable the rule manually and play something in the source app.
 
 Opening an app, opening content, restoring an active session, and passing a playback position are different capabilities. **A progress bar or a valid configuration does not prove exact resume.** See [compatibility details (中文)](docs/COMPATIBILITY.md).
 

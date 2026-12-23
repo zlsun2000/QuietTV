@@ -16,7 +16,7 @@ The main settings panel follows the TV language in Chinese and English. Some sub
 
 App organization, the clock, and imported backgrounds work offline. Weather and playback history are disabled on fresh installations; enable them only if you want them.
 
-**Check the top-right menu first.** This guide describes QuietTV settings in 1.1.0 RC1. The download page offers released builds. For the earlier Control center, see [Continue playing](#continue-playing).
+**Check the top-right menu first.** This guide describes QuietTV settings in 1.1.0. The download page offers released builds. For the earlier Control center, see [Continue playing](#continue-playing).
 
 Select a category with Up or Down. Right enters the options, Left returns to categories and Back closes the main panel. Use Home & apps to change rows and Connections to switch inputs. The optional 4K home screen is under System on supported devices. It defaults to off.
 
@@ -24,7 +24,7 @@ Select a category with Up or Down. Right enters the options, Left returns to cat
 
 ## Upgrading
 
-- **Official 0.13.0–1.0.1 to 1.0.2** can be updated by installing the new APK over the existing app. Favorites, backgrounds, settings, and history are retained.
+- **Official 0.13.0–1.0.2 to 1.1.0** can be updated by installing the new APK over the existing app. Favorites, backgrounds, settings, and history are retained.
 - **0.12.0 or earlier:** the signing identity changed, so these installations cannot be updated directly with the newer official APK. Reinstallation requires uninstalling the old app, which **deletes its settings, favorites, backgrounds, and playback history**. Decide whether that data loss is acceptable before proceeding.
 - **Custom builds or APKs from other sources:** they may use a different signature. Check the source and error before uninstalling an app that contains data you need.
 
@@ -116,7 +116,7 @@ ADB is for users who explicitly choose computer-assisted installation or trouble
 
 For commands, error-code interpretation, and recovery details, see [advanced installation (中文)](INSTALL-ADVANCED.md#使用-adb-的高级安装). Do not uninstall a data-bearing app merely to resolve a signature mismatch, or disable the stock launcher to make Home work.
 
-## 1.1.0 RC1
+## 1.1.0
 
 Open QuietTV settings. Continue playing brings recording, permissions, app controls, rule import and cover management together. Reconnection still depends on the TV's notification service.
 
